@@ -2,6 +2,8 @@ import { app, dialog, ipcMain, BrowserWindow } from 'electron'
 import type { ExportResult, ScanResult, Track } from '@shared/types'
 import { scanFolder } from './scanner'
 import { loadCache, saveCache, loadSettings, saveSettings } from './store'
+import { homedir } from 'os'
+import { detectAppleMusicFolder } from './appleMusic'
 import { exportPlaylist, isSeratoRunning } from './serato'
 import { assertRootDir, assertString, assertStringArray, isTrustedUrl, type TrustedOrigins } from './validate'
 
@@ -11,7 +13,8 @@ export const CHANNELS = {
   scan: 'tm:scan',
   scanProgress: 'tm:scan-progress',
   exportPlaylist: 'tm:export-playlist',
-  isSeratoRunning: 'tm:is-serato-running'
+  isSeratoRunning: 'tm:is-serato-running',
+  getAppleMusicFolder: 'tm:get-apple-music-folder'
 } as const
 
 // Ultima scansione, condivisa con il protocollo tm-audio e con l'export.
@@ -41,17 +44,28 @@ export function registerIpc(trusted: TrustedOrigins): void {
     return res.filePaths[0]
   }))
 
+  const approvedAppleMusic = async (): Promise<string | null> => {
+    const folder = await detectAppleMusicFolder(homedir())
+    if (folder) approvedRoots.add(folder)
+    return folder
+  }
+
+  // Cartella predefinita: l'ultima usata; se manca (o non esiste più), la libreria dell'app Musica.
   ipcMain.handle(CHANNELS.getLastFolder, guard(async () => {
     const { lastFolder } = await loadSettings(userData)
-    if (!lastFolder) return null
-    try {
-      const root = await assertRootDir(lastFolder)
-      approvedRoots.add(root)
-      return root
-    } catch {
-      return null
+    if (lastFolder) {
+      try {
+        const root = await assertRootDir(lastFolder)
+        approvedRoots.add(root)
+        return root
+      } catch {
+        /* ripiega sulla libreria di Musica */
+      }
     }
+    return approvedAppleMusic()
   }))
+
+  ipcMain.handle(CHANNELS.getAppleMusicFolder, guard(() => approvedAppleMusic()))
 
   ipcMain.handle(CHANNELS.scan, guard(async (event, rootArg: unknown) => {
     const root = await assertRootDir(rootArg)

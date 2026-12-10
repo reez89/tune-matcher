@@ -4,7 +4,7 @@ import { randomBytes } from 'crypto'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import NodeID3 from 'node-id3'
-import { scanFolder, defaultParser } from '../scanner'
+import { scanFolder, defaultParser, keyFromNative } from '../scanner'
 import { loadCache, saveCache, loadSettings, saveSettings } from '../store'
 import { assertRootDir, assertStringArray } from '../validate'
 
@@ -141,5 +141,20 @@ describe('validate', () => {
     expect(assertStringArray(['a'])).toEqual(['a'])
     expect(() => assertStringArray('a')).toThrow()
     expect(() => assertStringArray([1])).toThrow()
+  })
+})
+
+describe('m4p / m4a', () => {
+  it('puts DRM .m4p files in skipped with the DRM reason', async () => {
+    writeFileSync(join(dir, 'bought.m4p'), 'x')
+    const res = await scanFolder(dir)
+    expect(res.tracks).toHaveLength(0)
+    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: expect.stringContaining('protetto da DRM') }])
+  })
+  it('keyFromNative finds Serato initialkey case-insensitively', () => {
+    expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:INITIALKEY', value: ' 8A ' }] })).toBe('8A')
+    expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:initialkey', value: ['5B'] }] })).toBe('5B')
+    expect(keyFromNative({ iTunes: [{ id: 'tmpo', value: 124 }] })).toBeUndefined()
+    expect(keyFromNative(undefined)).toBeUndefined()
   })
 })

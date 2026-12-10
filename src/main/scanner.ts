@@ -5,6 +5,7 @@ import { normalizeKey } from '@shared/camelot'
 import type { ScanCache } from './store'
 
 const EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.flac', '.aiff', '.aif', '.wav'])
+const DRM_REASON = 'protetto da DRM (acquisto iTunes pre-2009): non utilizzabile in Serato'
 const CONCURRENCY = 8
 const PROGRESS_INTERVAL_MS = 100
 
@@ -24,6 +25,22 @@ export interface ScanOptions {
 
 const UNRECOGNIZED = 'formato audio non riconosciuto'
 const MIN_VERIFIED_SAMPLES = 4000 // ~4 frame MPEG consecutivi
+
+/**
+ * Fallback per la chiave: Serato scrive `----:com.apple.iTunes:initialkey` negli m4a, ma
+ * music-metadata lo mappa in common.key solo con quel case esatto. Cerca nei tag nativi, case-insensitive.
+ */
+export function keyFromNative(native: Record<string, { id: string; value: unknown }[]> | undefined): string | undefined {
+  for (const tags of Object.values(native ?? {})) {
+    for (const t of tags) {
+      if (!/(^|:)initialkey$/i.test(t.id)) continue
+      const v = Array.isArray(t.value) ? t.value[0] : t.value
+      const str = typeof v === 'string' ? v : v instanceof Uint8Array ? Buffer.from(v).toString('utf8') : undefined
+      if (str?.trim()) return str.trim()
+    }
+  }
+  return undefined
+}
 
 /**
  * Parser di default: music-metadata (solo ESM → import dinamico, funziona anche dal main CJS).
@@ -51,7 +68,7 @@ export const defaultParser: TagParser = async (path) => {
       title: meta.common.title,
       artist: meta.common.artist,
       bpm: meta.common.bpm,
-      key: meta.common.key,
+      key: meta.common.key ?? keyFromNative(meta.native),
       durationSec
     }
   } catch {
@@ -75,7 +92,9 @@ async function walk(
     if (entry.name.startsWith('.')) continue // nascosti e "._*"
     const full = join(dir, entry.name)
     if (entry.isDirectory()) await walk(full, files, skipped)
-    else if (entry.isFile() && EXTENSIONS.has(extname(entry.name).toLowerCase())) files.push(full)
+    else if (entry.isFile() && extname(entry.name).toLowerCase() === '.m4p') {
+      skipped.push({ path: full, reason: DRM_REASON })
+    } else if (entry.isFile() && EXTENSIONS.has(extname(entry.name).toLowerCase())) files.push(full)
   }
 }
 
