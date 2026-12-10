@@ -2,16 +2,15 @@
 
 App desktop (macOS, Electron + React + TypeScript) che legge i tag Serato di una cartella, suggerisce brani mixabili (chiave Camelot + BPM) ed esporta playlist come crate Serato.
 
-## Avvio
+## Uso
 ```
-./start.sh          # sviluppo (installa le dipendenze se mancano)
-./start.sh --prod   # build + preview
+./start.sh          # compila e avvia la versione di produzione
+./start.sh --dev    # sviluppo con hot reload
+npm test            # test (Vitest)
 ```
-Richiede Node.js >= 20.
+Richiede Node.js >= 20. `start.sh` installa le dipendenze se mancano.
 
-## Comandi
-- `npm test` — test Vitest
-- `npm run build` — build electron-vite
-- `npm run typecheck` — controllo tipi
+Altri comandi: `npm run build`, `npm run typecheck`.
+Con `TM_DEBUG=1` il processo main stampa gli errori/warning della console del renderer.
 
 Spec e piano: `docs/superpowers/`.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Avvia Tune Matcher. Uso: ./start.sh [--prod]
+# Avvia Tune Matcher. Uso: ./start.sh [--dev]
+# Default: compila e avvia la versione di produzione. --dev: sviluppo con HMR.
 set -e
 cd "$(dirname "$0")"
 
@@ -23,10 +24,14 @@ if ! node_ok; then
   exit 1
 fi
 
-[ -d node_modules ] || npm install
+[ -d node_modules ] || { echo "Installo le dipendenze…"; npm install; }
 
-if [ "$1" = "--prod" ]; then
-  npm run build && npm run preview
-else
-  npm run dev
+if [ "$1" = "--dev" ]; then
+  echo "Avvio Tune Matcher (sviluppo)…"
+  exec npm run dev
 fi
+
+echo "Compilo l'app…"
+npm run build || { echo "Errore: build fallita." >&2; exit 1; }
+echo "Avvio Tune Matcher…"
+exec npx electron-vite preview

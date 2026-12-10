@@ -19,6 +19,16 @@ function createWindow(): void {
     }
   })
 
+  if (process.env['TM_DEBUG'] === '1') {
+    win.webContents.on('console-message', (event) => {
+      if (event.level === 'warning' || event.level === 'error') {
+        console.log(`[renderer ${event.level}] ${event.message} (${event.sourceId}:${event.lineNumber})`)
+      }
+    })
+    win.webContents.on('did-finish-load', () => console.log('[main] renderer caricato'))
+    win.webContents.on('render-process-gone', (_e, d) => console.log('[main] render-process-gone', d.reason))
+  }
+
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
