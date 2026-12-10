@@ -4,6 +4,8 @@ import type { Match, MatchMode, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
 import { filterMatches } from '../lib/matches'
+import { FilterPopover } from './FilterPopover'
+import { activeFilterCount, applyMatchFilters, emptyFilters, yearLabel, type MatchFilters } from '../lib/matchFilters'
 import { formatBpm } from '../lib/library'
 
 const REL: Record<Match['relation'], string> = {
@@ -45,7 +47,7 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
         <span className="match-title" title={m.track.title}>{m.track.title || '—'}</span>
         <span className="match-artist muted" title={m.track.artist}>
           {m.track.artist || '—'}
-          <span className="match-rel"> · {REL[m.relation]}</span>
+          <span className="match-rel"> · {REL[m.relation]}{m.track.genre ? ` · ${m.track.genre}` : ''}</span>
         </span>
       </span>
       <span className="match-key"><KeyChip keyName={m.track.key} /></span>
@@ -70,6 +72,8 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
 }
 
 interface Props {
+  filters: MatchFilters
+  onFilters: (f: MatchFilters) => void
   query: string
   onQuery: (q: string) => void
   inputRef: React.RefObject<HTMLInputElement>
@@ -80,21 +84,30 @@ interface Props {
   onAdd: (id: string) => void
 }
 
-export function MatchList({ query, onQuery, inputRef, mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
-  const shown = useMemo(() => filterMatches(matches, query), [matches, query])
+export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+  const filtered = useMemo(() => applyMatchFilters(matches, filters), [matches, filters])
+  const shown = useMemo(() => filterMatches(filtered, query), [filtered, query])
+  const narrowed = query.trim() !== '' || activeFilterCount(filters) > 0
+  const chips: { id: string; label: string; remove: () => void }[] = [
+    ...filters.artists.map((a) => ({ id: `a:${a}`, label: a, remove: () => onFilters({ ...filters, artists: filters.artists.filter((x) => x !== a) }) })),
+    ...filters.genres.map((g) => ({ id: `g:${g}`, label: g, remove: () => onFilters({ ...filters, genres: filters.genres.filter((x) => x !== g) }) })),
+    ...(yearLabel(filters) ? [{ id: 'y', label: yearLabel(filters)!, remove: () => onFilters({ ...filters, yearFrom: null, yearTo: null }) }] : []),
+    ...(filters.onlyTopStars ? [{ id: 's', label: '★★★', remove: () => onFilters({ ...filters, onlyTopStars: false }) }] : [])
+  ]
   if (!selected) return null
   if (selected.key == null || selected.bpm == null)
     return <div className="matches-msg">Questo brano non ha chiave o BPM nei tag: analizzalo in Serato.</div>
   return (
     <div className="matches">
       <h3 className="matches-title">
-        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({query.trim() ? `${shown.length} di ${matches.length}` : matches.length})
+        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({narrowed ? `${shown.length} di ${matches.length}` : matches.length})
       </h3>
       <p className="matches-help">
         {mode === 'acappella'
           ? `Strumentale di «${selected.title}» + acappella del brano in lista`
           : `Acappella di «${selected.title}» + strumentale del brano in lista`}
       </p>
+      <div className="match-toolbar">
       <div className="match-search">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -119,9 +132,24 @@ export function MatchList({ query, onQuery, inputRef, mode, selected, matches, o
           </button>
         )}
       </div>
+      <FilterPopover matches={matches} filters={filters} onChange={onFilters} />
+      </div>
+      {chips.length > 0 && (
+        <div className="fchips">
+          {chips.map((c) => (
+            <button key={c.id} className="filter-chip" onClick={c.remove}>{c.label} ✕</button>
+          ))}
+        </div>
+      )}
       {matches.length === 0 && <div className="matches-msg">Nessun brano compatibile con la tolleranza attuale.</div>}
       {matches.length > 0 && shown.length === 0 && (
-        <div className="matches-msg">Nessun compatibile corrisponde a «{query.trim()}»</div>
+        <div className="matches-msg">
+          {query.trim() ? `Nessun compatibile corrisponde a «${query.trim()}»` : 'Nessun compatibile corrisponde ai filtri'}
+          {query.trim() && activeFilterCount(filters) > 0 && ' con i filtri attivi'}{' '}
+          {activeFilterCount(filters) > 0 && (
+            <button className="fp-reset" onClick={() => onFilters(emptyFilters)}>Azzera filtri</button>
+          )}
+        </div>
       )}
       {shown.map((m) => (
         <MatchRow key={m.track.id} m={m} onSelect={onSelect} onAdd={onAdd} />

@@ -13,6 +13,7 @@ import { SkippedBanner } from './components/SkippedBanner'
 import { findMatches } from '@shared/match'
 import { TrackDetail } from './components/TrackDetail'
 import { CamelotWheel } from './components/CamelotWheel'
+import { emptyFilters, type MatchFilters } from './lib/matchFilters'
 import { MatchList } from './components/MatchList'
 import { LibraryTable } from './components/LibraryTable'
 import { filterTracks, sortTracks, type SortBy, type SortDir } from './lib/library'
@@ -26,6 +27,7 @@ export default function App(): JSX.Element {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   const [search, setSearch] = useState('')
   const [tolerance, setTolerance] = useState(0.06)
+  const [matchFilters, setMatchFilters] = useState<MatchFilters>(emptyFilters)
   const [matchQuery, setMatchQuery] = useState('')
   const matchInputRef = useRef<HTMLInputElement>(null)
   const [energyBoost, setEnergyBoost] = useState(false)
@@ -183,7 +185,7 @@ export default function App(): JSX.Element {
                 </button>
               ))}
             </div>
-            <MatchList query={matchQuery} onQuery={setMatchQuery} inputRef={matchInputRef} mode={mode} selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
+            <MatchList filters={matchFilters} onFilters={setMatchFilters} query={matchQuery} onQuery={setMatchQuery} inputRef={matchInputRef} mode={mode} selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
           </div>
         </section>
         <section className="panel">

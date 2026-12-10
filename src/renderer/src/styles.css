@@ -219,3 +219,25 @@ body {
 .match-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; }
 .match-search-clear { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; transition: color 120ms; }
 .match-search-clear:hover { color: var(--text); }
+
+.match-toolbar { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.match-toolbar .match-search { flex: 1; margin: 0; min-width: 0; }
+.fchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.fp { position: relative; flex: none; }
+.fp-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; }
+.fp-btn.has { border-color: var(--accent); }
+.fp-badge { background: var(--accent); color: #0e0f13; border-radius: 999px; min-width: 16px; height: 16px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+.fp-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 320px; max-height: min(560px, 70vh); overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.55); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.fp-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.fp-input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; }
+.fp-input:focus { outline: none; border-color: var(--accent); }
+.fp-list { max-height: 176px; overflow: auto; margin-top: 4px; }
+.fp-opt { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 4px; border-radius: 4px; cursor: pointer; }
+.fp-opt:hover { background: var(--hover); }
+.fp-opt input { accent-color: var(--accent); }
+.fp-opt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-none { padding: 4px; }
+.fp-years { display: flex; gap: 8px; }
+.fp-foot { display: flex; justify-content: space-between; align-items: center; }
+.fp-reset { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+.fp-reset:disabled { color: var(--muted); cursor: default; }
