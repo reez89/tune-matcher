@@ -7,6 +7,8 @@ export interface CacheEntry {
   size: number
   track: Track
 }
+/** Incrementare quando cambia la forma di Track: una cache con versione diversa viene ignorata. */
+export const CACHE_VERSION = 2
 export type ScanCache = Record<string, CacheEntry>
 
 export interface Settings {
@@ -29,11 +31,13 @@ async function writeJsonAtomic(file: string, data: unknown): Promise<void> {
   await fs.rename(tmp, file)
 }
 
-export const loadCache = (userDataDir: string): Promise<ScanCache> =>
-  readJson<ScanCache>(join(userDataDir, 'cache.json'), {})
+export const loadCache = async (userDataDir: string): Promise<ScanCache> => {
+  const file = await readJson<{ version?: number; entries?: ScanCache }>(join(userDataDir, 'cache.json'), {})
+  return file.version === CACHE_VERSION && file.entries && typeof file.entries === 'object' ? file.entries : {}
+}
 
 export const saveCache = (userDataDir: string, cache: ScanCache): Promise<void> =>
-  writeJsonAtomic(join(userDataDir, 'cache.json'), cache)
+  writeJsonAtomic(join(userDataDir, 'cache.json'), { version: CACHE_VERSION, entries: cache })
 
 export const loadSettings = (userDataDir: string): Promise<Settings> =>
   readJson<Settings>(join(userDataDir, 'settings.json'), {})

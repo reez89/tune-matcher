@@ -27,7 +27,7 @@ function decodeCrate(buf: Buffer): { version: string; paths: string[] } {
 }
 
 const track = (path: string, title = 'T', artist = 'A', durationSec: number | null = 200): Track => ({
-  id: path, path, title, artist, bpm: 124, key: '8A', durationSec
+  id: path, path, title, artist, bpm: 124, key: '8A', durationSec, genre: null, year: null, album: null
 })
 
 let home: string

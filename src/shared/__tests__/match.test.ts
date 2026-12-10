@@ -3,7 +3,7 @@ import { findMatches } from '../match'
 import type { Track } from '../types'
 
 const t = (id: string, bpm: number | null, key: Track['key']): Track => ({
-  id, path: id, title: id, artist: '', bpm, key, durationSec: null
+  id, path: id, title: id, artist: '', bpm, key, durationSec: null, genre: null, year: null, album: null
 })
 const opts = { tolerance: 0.06, energyBoost: false }
 

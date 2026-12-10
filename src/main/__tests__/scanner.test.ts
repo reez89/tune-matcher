@@ -5,7 +5,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import NodeID3 from 'node-id3'
 import { scanFolder, defaultParser, keyFromNative } from '../scanner'
-import { loadCache, saveCache, loadSettings, saveSettings } from '../store'
+import { loadCache, saveCache, loadSettings, saveSettings, CACHE_VERSION } from '../store'
 import { assertRootDir, assertStringArray } from '../validate'
 
 // Frame MPEG1 Layer III 128 kbps 44.1 kHz (417 byte), ripetuto.
@@ -23,7 +23,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 function makeFixture(): void {
   const tagged = NodeID3.write(
-    { title: 'Song', artist: 'Band', bpm: '124', initialKey: '8A' },
+    { title: 'Song', artist: 'Band', bpm: '124', initialKey: '8A', genre: 'House', year: '2019', album: 'Album X' },
     mp3Frames()
   ) as Buffer
   mkdirSync(join(dir, 'sub'))
@@ -45,7 +45,10 @@ describe('scanFolder', () => {
       title: 'Song',
       artist: 'Band',
       bpm: 124,
-      key: '8A'
+      key: '8A',
+      genre: 'House',
+      year: 2019,
+      album: 'Album X'
     })
     expect(res.skipped).toHaveLength(1)
     expect(res.skipped[0].path).toBe(join(dir, 'bad.mp3'))
@@ -54,7 +57,7 @@ describe('scanFolder', () => {
   it('falls back to filename and null key/bpm for untagged files', async () => {
     writeFileSync(join(dir, 'Plain Name.mp3'), mp3Frames())
     const res = await scanFolder(dir)
-    expect(res.tracks[0]).toMatchObject({ title: 'Plain Name', artist: '', bpm: null, key: null })
+    expect(res.tracks[0]).toMatchObject({ title: 'Plain Name', artist: '', bpm: null, key: null, genre: null, year: null, album: null })
   })
 
   it('uses the cache: second scan does not call the parser', async () => {
@@ -124,6 +127,28 @@ describe('store', () => {
     expect(Object.keys(await loadCache(dir))).toEqual(['/a'])
     await saveSettings(dir, { lastFolder: '/x' })
     expect(await loadSettings(dir)).toEqual({ lastFolder: '/x' })
+  })
+})
+
+describe('cache version', () => {
+  it('ignores a cache written with an old schema (unversioned or older version)', async () => {
+    const entry = { mtimeMs: 1, size: 2, track: {} }
+    writeFileSync(join(dir, 'cache.json'), JSON.stringify({ '/a': entry })) // vecchio formato, senza versione
+    expect(await loadCache(dir)).toEqual({})
+    writeFileSync(join(dir, 'cache.json'), JSON.stringify({ version: CACHE_VERSION - 1, entries: { '/a': entry } }))
+    expect(await loadCache(dir)).toEqual({})
+    await saveCache(dir, { '/a': entry as never })
+    expect(Object.keys(await loadCache(dir))).toEqual(['/a'])
+  })
+})
+
+describe('year parsing', () => {
+  it('falls back to date and rejects implausible years', async () => {
+    const parser = async (p: string): Promise<Record<string, unknown>> =>
+      p.includes('a.') ? { date: '2021-05-03' } : p.includes('b.') ? { year: 1066 } : { year: 2005, date: '1999' }
+    for (const n of ['a.mp3', 'b.mp3', 'c.mp3']) writeFileSync(join(dir, n), mp3Frames(1))
+    const res = await scanFolder(dir, undefined, { parser })
+    expect(res.tracks.map((t) => t.year)).toEqual([2021, null, 2005])
   })
 })
 

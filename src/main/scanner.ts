@@ -15,6 +15,10 @@ export interface RawTags {
   bpm?: number
   key?: string
   durationSec?: number
+  genres?: string[]
+  year?: number
+  date?: string
+  album?: string
 }
 export type TagParser = (path: string) => Promise<RawTags>
 
@@ -69,7 +73,11 @@ export const defaultParser: TagParser = async (path) => {
       artist: meta.common.artist,
       bpm: meta.common.bpm,
       key: meta.common.key ?? keyFromNative(meta.native),
-      durationSec
+      durationSec,
+      genres: meta.common.genres,
+      year: meta.common.year,
+      date: meta.common.date,
+      album: meta.common.album
     }
   } catch {
     throw new Error(UNRECOGNIZED)
@@ -98,6 +106,10 @@ async function walk(
   }
 }
 
+function plausibleYear(n: number | undefined): number | null {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null
+}
+
 function toTrack(path: string, raw: RawTags): Track {
   const bpm = typeof raw.bpm === 'number' && raw.bpm > 0 ? Math.round(raw.bpm * 10) / 10 : null
   return {
@@ -107,7 +119,10 @@ function toTrack(path: string, raw: RawTags): Track {
     artist: raw.artist?.trim() || '',
     bpm,
     key: normalizeKey(raw.key),
-    durationSec: typeof raw.durationSec === 'number' ? Math.round(raw.durationSec) : null
+    durationSec: typeof raw.durationSec === 'number' ? Math.round(raw.durationSec) : null,
+    genre: raw.genres?.[0]?.trim() || null,
+    year: plausibleYear(raw.year) ?? plausibleYear(Number(/^\d{4}/.exec(raw.date ?? '')?.[0])),
+    album: raw.album?.trim() || null
   }
 }
 
