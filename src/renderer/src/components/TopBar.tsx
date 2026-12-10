@@ -1,5 +1,7 @@
 interface Props {
   folder: string
+  appleMusicFolder: string | null
+  onUseAppleMusic: () => void
   scanning: boolean
   progress: { done: number; total: number }
   search: string
@@ -13,7 +15,8 @@ interface Props {
 }
 
 export function TopBar(p: Props): JSX.Element {
-  const base = p.folder.split(/[\\/]/).filter(Boolean).pop() ?? p.folder
+  const isMusic = !!p.appleMusicFolder && p.folder === p.appleMusicFolder
+  const base = isMusic ? 'Libreria Musica' : p.folder.split(/[\\/]/).filter(Boolean).pop() ?? p.folder
   const pct = p.progress.total > 0 ? (p.progress.done / p.progress.total) * 100 : 0
   return (
     <header className="topbar">
@@ -24,6 +27,20 @@ export function TopBar(p: Props): JSX.Element {
         <button className="btn btn-ghost" onClick={p.onChooseFolder} title={p.folder}>
           📁 {base}
         </button>
+        {p.appleMusicFolder && (
+          <button
+            className={`btn btn-music${isMusic ? ' active' : ''}`}
+            onClick={p.onUseAppleMusic}
+            title={p.appleMusicFolder}
+            aria-pressed={isMusic}
+            disabled={p.scanning}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden>
+              <path d="M9 3v11.3A3.5 3.5 0 1 0 11 17.5V8h8V3H9z" />
+            </svg>
+            Libreria Musica
+          </button>
+        )}
         <button className="btn" onClick={p.onRescan} disabled={p.scanning}>
           Riscansiona
         </button>

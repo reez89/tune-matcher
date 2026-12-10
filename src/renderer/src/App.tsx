@@ -112,13 +112,15 @@ export default function App(): JSX.Element {
   }
 
   if (lib.booting) return <div className="app" />
-  if (!lib.folder) return <Onboarding onChoose={lib.chooseFolder} error={lib.error} />
+  if (!lib.folder) return <Onboarding onChoose={lib.chooseFolder} error={lib.error} onUseAppleMusic={lib.appleMusicFolder ? lib.useAppleMusic : null} />
 
   return (
     <PlayerContext.Provider value={player}>
     <div className="app">
       <TopBar
         folder={lib.folder}
+        appleMusicFolder={lib.appleMusicFolder}
+        onUseAppleMusic={lib.useAppleMusic}
         scanning={lib.scanning}
         progress={lib.progress}
         search={search}

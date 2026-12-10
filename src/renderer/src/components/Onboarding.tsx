@@ -1,4 +1,4 @@
-export function Onboarding({ onChoose, error }: { onChoose: () => void; error?: string | null }): JSX.Element {
+export function Onboarding({ onChoose, error, onUseAppleMusic }: { onChoose: () => void; error?: string | null; onUseAppleMusic?: (() => void) | null }): JSX.Element {
   return (
     <div className="onboarding">
       <h1>Scegli la cartella della tua musica</h1>
@@ -6,6 +6,11 @@ export function Onboarding({ onChoose, error }: { onChoose: () => void; error?: 
       <button className="btn btn-primary" onClick={onChoose}>
         Scegli cartella
       </button>
+      {onUseAppleMusic && (
+        <button className="btn" onClick={onUseAppleMusic}>
+          Usa la libreria Musica
+        </button>
+      )}
       {error && <p className="error">{error}</p>}
     </div>
   )

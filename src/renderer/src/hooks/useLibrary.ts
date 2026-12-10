@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ScanResult } from '@shared/types'
 
 export function useLibrary() {
+  const [appleMusicFolder, setAppleMusicFolder] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const [scan, setScan] = useState<ScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -29,6 +30,7 @@ export function useLibrary() {
   useEffect(() => {
     if (started.current) return
     started.current = true
+    void window.api.getAppleMusicFolder().then(setAppleMusicFolder).catch(() => setAppleMusicFolder(null))
     void window.api
       .getLastFolder()
       .then((last) => (last ? run(last) : undefined))
@@ -45,5 +47,9 @@ export function useLibrary() {
     if (folder) await run(folder)
   }, [folder, run])
 
-  return { folder, scan, scanning, booting, progress, error, chooseFolder, rescan }
+  const useAppleMusic = useCallback(async () => {
+    if (appleMusicFolder) await run(appleMusicFolder)
+  }, [appleMusicFolder, run])
+
+  return { appleMusicFolder, useAppleMusic, folder, scan, scanning, booting, progress, error, chooseFolder, rescan }
 }
