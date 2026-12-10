@@ -1,8 +1,8 @@
 import { app, dialog, ipcMain, BrowserWindow } from 'electron'
-import { execFile } from 'child_process'
-import type { ExportResult, ScanResult } from '@shared/types'
+import type { ExportResult, ScanResult, Track } from '@shared/types'
 import { scanFolder } from './scanner'
 import { loadCache, saveCache, loadSettings, saveSettings } from './store'
+import { exportPlaylist, isSeratoRunning } from './serato'
 import { assertRootDir, assertString, assertStringArray } from './validate'
 
 export const CHANNELS = {
@@ -13,12 +13,6 @@ export const CHANNELS = {
   exportPlaylist: 'tm:export-playlist',
   isSeratoRunning: 'tm:is-serato-running'
 } as const
-
-function seratoRunning(): Promise<boolean> {
-  return new Promise((resolve) => {
-    execFile('pgrep', ['-if', 'Serato DJ'], (err) => resolve(!err))
-  })
-}
 
 export function registerIpc(): void {
   const userData = app.getPath('userData')
@@ -63,19 +57,20 @@ export function registerIpc(): void {
     CHANNELS.exportPlaylist,
     async (_e, name: unknown, trackIds: unknown, overwrite: unknown): Promise<ExportResult> => {
       try {
-        assertString(name, 'Nome')
+        const playlistName = assertString(name, 'Nome')
         const ids = assertStringArray(trackIds)
         if (typeof overwrite !== 'boolean') throw new Error('Parametro overwrite non valido')
-        const known = new Set(lastScan?.tracks.map((t) => t.id))
-        if (!lastScan || ids.some((id) => !known.has(id))) {
+        const byId = new Map(lastScan?.tracks.map((t) => [t.id, t]))
+        const tracks = ids.map((id) => byId.get(id))
+        if (!lastScan || tracks.some((t) => !t)) {
           return { status: 'error', crates: [], message: 'Brani non presenti nell’ultima scansione' }
         }
-        return { status: 'error', crates: [], message: 'non implementato' } // Task 4
+        return await exportPlaylist(playlistName, tracks as Track[], overwrite)
       } catch (e) {
         return { status: 'error', crates: [], message: (e as Error).message }
       }
     }
   )
 
-  ipcMain.handle(CHANNELS.isSeratoRunning, () => seratoRunning())
+  ipcMain.handle(CHANNELS.isSeratoRunning, () => isSeratoRunning())
 }
