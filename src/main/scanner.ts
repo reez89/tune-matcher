@@ -1,0 +1,146 @@
+import { promises as fs } from 'fs'
+import { basename, extname, join } from 'path'
+import type { ScanResult, Track } from '@shared/types'
+import { normalizeKey } from '@shared/camelot'
+import type { ScanCache } from './store'
+
+const EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.flac', '.aiff', '.aif', '.wav'])
+const CONCURRENCY = 8
+const PROGRESS_INTERVAL_MS = 100
+
+export interface RawTags {
+  title?: string
+  artist?: string
+  bpm?: number
+  key?: string
+  durationSec?: number
+}
+export type TagParser = (path: string) => Promise<RawTags>
+
+export interface ScanOptions {
+  cache?: ScanCache
+  parser?: TagParser
+}
+
+const UNRECOGNIZED = 'formato audio non riconosciuto'
+const MIN_VERIFIED_SAMPLES = 4000 // ~4 frame MPEG consecutivi
+
+/**
+ * Parser di default: music-metadata (solo ESM → import dinamico, funziona anche dal main CJS).
+ * Regola di scarto ("formato audio non riconosciuto"): il parse lancia, oppure non c'è alcuna
+ * prova di audio (container, codec e sampleRate assenti), oppure — per i formati riconosciuti
+ * solo per euristica di sync (MPEG/ADTS) e senza tag — un secondo parse completo non trova
+ * almeno ~4 frame consecutivi con durata > 0 (i byte casuali spesso imitano un sync isolato).
+ */
+export const defaultParser: TagParser = async (path) => {
+  const { parseFile } = await import('music-metadata')
+  try {
+    const meta = await parseFile(path, { duration: false, skipCovers: true })
+    const f = meta.format
+    if (!f.container && !f.codec && !f.sampleRate) throw new Error(UNRECOGNIZED)
+    let durationSec = f.duration
+    const heuristic = f.container === 'MPEG' || f.container?.startsWith('ADTS')
+    if (heuristic && (f.tagTypes?.length ?? 0) === 0) {
+      const full = (await parseFile(path, { duration: true, skipCovers: true })).format
+      if (!full.sampleRate || !(full.duration && full.duration > 0) || (full.numberOfSamples ?? 0) < MIN_VERIFIED_SAMPLES) {
+        throw new Error(UNRECOGNIZED)
+      }
+      durationSec = full.duration
+    }
+    return {
+      title: meta.common.title,
+      artist: meta.common.artist,
+      bpm: meta.common.bpm,
+      key: meta.common.key,
+      durationSec
+    }
+  } catch {
+    throw new Error(UNRECOGNIZED)
+  }
+}
+
+async function walk(
+  dir: string,
+  files: string[],
+  skipped: ScanResult['skipped']
+): Promise<void> {
+  let entries
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true })
+  } catch (e) {
+    skipped.push({ path: dir, reason: (e as Error).message })
+    return
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue // nascosti e "._*"
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) await walk(full, files, skipped)
+    else if (entry.isFile() && EXTENSIONS.has(extname(entry.name).toLowerCase())) files.push(full)
+  }
+}
+
+function toTrack(path: string, raw: RawTags): Track {
+  const bpm = typeof raw.bpm === 'number' && raw.bpm > 0 ? Math.round(raw.bpm * 10) / 10 : null
+  return {
+    id: path,
+    path,
+    title: raw.title?.trim() || basename(path, extname(path)),
+    artist: raw.artist?.trim() || '',
+    bpm,
+    key: normalizeKey(raw.key),
+    durationSec: typeof raw.durationSec === 'number' ? Math.round(raw.durationSec) : null
+  }
+}
+
+export async function scanFolder(
+  root: string,
+  onProgress?: (done: number, total: number) => void,
+  options: ScanOptions = {}
+): Promise<ScanResult> {
+  const parser = options.parser ?? defaultParser
+  const cache = options.cache
+  const files: string[] = []
+  const skipped: ScanResult['skipped'] = []
+  await walk(root, files, skipped)
+  files.sort()
+
+  const total = files.length
+  const results: (Track | null)[] = new Array(total).fill(null)
+  let done = 0
+  let lastEmit = 0
+  const emit = (force: boolean): void => {
+    if (!onProgress) return
+    const now = Date.now()
+    if (force || now - lastEmit >= PROGRESS_INTERVAL_MS) {
+      lastEmit = now
+      onProgress(done, total)
+    }
+  }
+  emit(true)
+
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < total) {
+      const i = next++
+      const path = files[i]
+      try {
+        const st = await fs.stat(path)
+        const hit = cache?.[path]
+        if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+          results[i] = hit.track
+        } else {
+          const track = toTrack(path, await parser(path))
+          results[i] = track
+          if (cache) cache[path] = { mtimeMs: st.mtimeMs, size: st.size, track }
+        }
+      } catch (e) {
+        skipped.push({ path, reason: (e as Error).message })
+      }
+      done++
+      emit(done === total)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker))
+
+  return { root, tracks: results.filter((t): t is Track => t !== null), skipped }
+}
