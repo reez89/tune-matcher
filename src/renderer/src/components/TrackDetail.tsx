@@ -13,7 +13,7 @@ export function TrackDetail({ track }: { track: Track | null }): JSX.Element {
   return (
     <div className="detail">
       <div className="detail-title" title={track.title}>{track.title || '—'}</div>
-      <div className="muted detail-artist">{track.artist || '—'}</div>
+      <div className="muted detail-artist" title={track.artist}>{track.artist || '—'}</div>
       <div className="detail-meta">
         <KeyChip keyName={track.key} size="lg" />
         <span className="detail-bpm">{formatBpm(track.bpm)}<small> BPM</small></span>

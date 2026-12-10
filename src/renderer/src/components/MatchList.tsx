@@ -1,5 +1,5 @@
 import { useDraggable } from '@dnd-kit/core'
-import type { Match, Track } from '@shared/types'
+import type { Match, MatchMode, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
 import { formatBpm } from '../lib/library'
 
@@ -38,16 +38,18 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
         ))}
       </span>
       <span className="match-names">
-        <span className="match-title">{m.track.title || '—'}</span>
-        <span className="match-artist muted">{m.track.artist || '—'}</span>
+        <span className="match-title" title={m.track.title}>{m.track.title || '—'}</span>
+        <span className="match-artist muted" title={m.track.artist}>
+          {m.track.artist || '—'}
+          <span className="match-rel"> · {REL[m.relation]}</span>
+        </span>
       </span>
-      <KeyChip keyName={m.track.key} />
+      <span className="match-key"><KeyChip keyName={m.track.key} /></span>
       <span className="match-bpm">{formatBpm(m.track.bpm)}</span>
-      <span className="match-stretch" style={{ color: stretchColor(m.stretchPct) }}>
+      <span className="match-stretch" title="stretch dell'acappella" style={{ color: stretchColor(m.stretchPct) }}>
         {formatStretch(m.stretchPct)}
         {m.factor !== 1 && <span className="factor">{m.factor === 2 ? '×2' : '×½'}</span>}
       </span>
-      <span className="match-rel muted">{REL[m.relation]}</span>
       <button
         className="add-btn"
         title="Aggiungi alla playlist"
@@ -64,20 +66,27 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
 }
 
 interface Props {
+  mode: MatchMode
   selected: Track | null
   matches: Match[]
   onSelect: (id: string) => void
   onAdd: (id: string) => void
 }
 
-export function MatchList({ selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+export function MatchList({ mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
   if (!selected) return null
   if (selected.key == null || selected.bpm == null)
     return <div className="matches-msg">Questo brano non ha chiave o BPM nei tag: analizzalo in Serato.</div>
   return (
     <div className="matches">
-      <h3 className="matches-title">Acappella compatibili ({matches.length})</h3>
-      <p className="matches-help">Strumentale di «{selected.title}» + acappella del brano in lista</p>
+      <h3 className="matches-title">
+        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({matches.length})
+      </h3>
+      <p className="matches-help">
+        {mode === 'acappella'
+          ? `Strumentale di «${selected.title}» + acappella del brano in lista`
+          : `Acappella di «${selected.title}» + strumentale del brano in lista`}
+      </p>
       {matches.length === 0 && <div className="matches-msg">Nessun brano compatibile con la tolleranza attuale.</div>}
       {matches.map((m) => (
         <MatchRow key={m.track.id} m={m} onSelect={onSelect} onAdd={onAdd} />

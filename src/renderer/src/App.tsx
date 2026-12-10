@@ -3,7 +3,7 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { usePlaylist } from './hooks/usePlaylist'
 import { Playlist } from './components/Playlist'
 import { ExportDialog } from './components/ExportDialog'
-import type { CamelotKey, Track } from '@shared/types'
+import type { CamelotKey, MatchMode, Track } from '@shared/types'
 import { useLibrary } from './hooks/useLibrary'
 import { TopBar } from './components/TopBar'
 import { Onboarding } from './components/Onboarding'
@@ -24,6 +24,20 @@ export default function App(): JSX.Element {
   const [search, setSearch] = useState('')
   const [tolerance, setTolerance] = useState(0.06)
   const [energyBoost, setEnergyBoost] = useState(false)
+  const [mode, setMode] = useState<MatchMode>(() =>
+    localStorage.getItem('tune-matcher.mode') === 'instrumental' ? 'instrumental' : 'acappella'
+  )
+  useEffect(() => localStorage.setItem('tune-matcher.mode', mode), [mode])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      setMode((m) => (m === 'acappella' ? 'instrumental' : 'acappella'))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [keyFilter, setKeyFilter] = useState<CamelotKey | null>(null)
   const [sortBy, setSortBy] = useState<SortBy | null>(null)
@@ -42,8 +56,8 @@ export default function App(): JSX.Element {
 
   const selected = useMemo(() => tracks?.find((t) => t.id === selectedId) ?? null, [tracks, selectedId])
   const matches = useMemo(
-    () => (selected && tracks ? findMatches(selected, tracks, { tolerance, energyBoost }) : []),
-    [selected, tracks, tolerance, energyBoost]
+    () => (selected && tracks ? findMatches(selected, tracks, { tolerance, energyBoost, mode }) : []),
+    [selected, tracks, tolerance, energyBoost, mode]
   )
 
   const byId = useMemo(() => new Map((tracks ?? []).map((t) => [t.id, t])), [tracks])
@@ -112,15 +126,29 @@ export default function App(): JSX.Element {
         <section className="panel">
           <header className="panel-header">Brano</header>
           <div className="panel-body center-col">
-            <TrackDetail track={selected} />
-            <CamelotWheel
-              selectedKey={selected?.key ?? null}
-              selectedBpm={selected?.bpm ?? null}
-              energyBoost={energyBoost}
-              activeFilter={keyFilter}
-              onKeyClick={(k) => setKeyFilter(keyFilter === k ? null : k)}
-            />
-            <MatchList selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
+            <div className="head-wrap">
+              <div className="head">
+                <div className="head-wheel">
+                  <CamelotWheel
+                    selectedKey={selected?.key ?? null}
+                    selectedBpm={selected?.bpm ?? null}
+                    energyBoost={energyBoost}
+                    mode={mode}
+                    activeFilter={keyFilter}
+                    onKeyClick={(k) => setKeyFilter(keyFilter === k ? null : k)}
+                  />
+                </div>
+                <TrackDetail track={selected} />
+              </div>
+            </div>
+            <div className="segmented" role="group" aria-label="Modalità">
+              {(['acappella', 'instrumental'] as const).map((m) => (
+                <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
+                  {m === 'acappella' ? 'Acappella compatibili' : 'Strumentali compatibili'}
+                </button>
+              ))}
+            </div>
+            <MatchList mode={mode} selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
           </div>
         </section>
         <section className="panel">

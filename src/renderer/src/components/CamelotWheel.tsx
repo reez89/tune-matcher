@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { CamelotKey } from '@shared/types'
+import type { CamelotKey, MatchMode } from '@shared/types'
 import { keyRelation } from '@shared/camelot'
 import { keyColor, musicalName } from '../lib/camelotColors'
 import { wheelSegments } from '../lib/wheel'
@@ -8,6 +8,7 @@ interface Props {
   selectedKey: CamelotKey | null
   selectedBpm: number | null
   energyBoost: boolean
+  mode: MatchMode
   activeFilter: CamelotKey | null
   onKeyClick: (key: CamelotKey) => void
 }
@@ -15,7 +16,7 @@ interface Props {
 const C = 150
 const segments = wheelSegments(C, C, 145, 100, 96, 58)
 
-export function CamelotWheel({ selectedKey, selectedBpm, energyBoost, activeFilter, onKeyClick }: Props): JSX.Element {
+export function CamelotWheel({ selectedKey, selectedBpm, energyBoost, mode, activeFilter, onKeyClick }: Props): JSX.Element {
   const ordered = useMemo(
     () => [...segments].sort((a, b) => Number(a.key === selectedKey) - Number(b.key === selectedKey)),
     [selectedKey]
@@ -23,7 +24,8 @@ export function CamelotWheel({ selectedKey, selectedBpm, energyBoost, activeFilt
   const opacityOf = (k: CamelotKey): number => {
     if (!selectedKey) return 0.6
     if (k === selectedKey) return 1
-    return keyRelation(selectedKey, k, energyBoost) ? 1 : 0.22
+    const rel = mode === 'instrumental' ? keyRelation(k, selectedKey, energyBoost) : keyRelation(selectedKey, k, energyBoost)
+    return rel ? 1 : 0.22
   }
   return (
     <svg className="wheel" viewBox="0 0 300 300" role="group" aria-label="Ruota Camelot">
