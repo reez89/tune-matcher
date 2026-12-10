@@ -84,3 +84,61 @@ describe('loadSources (persistence)', () => {
     expect((await loadSources(ud, '/apple'))[0].enabled).toBe(false) // nessuna nuova migrazione
   })
 })
+
+import { mergeLibrary } from '../sources'
+import { loadCache, saveCache, CACHE_VERSION } from '../store'
+import { scanFolder } from '../scanner'
+import { writeFileSync, mkdirSync } from 'fs'
+import type { ScanResult, Track } from '@shared/types'
+
+const tr = (id: string, sourceId: string): Track => ({
+  id, path: id, title: id, artist: '', bpm: 120, key: '8A', durationSec: null, genre: null, year: null, album: null, sourceId
+})
+const src = (id: string, enabled = true): Source => ({ id, path: `/p/${id}`, label: id, enabled, kind: 'folder' })
+const res = (id: string, n: number): ScanResult => ({
+  root: `/p/${id}`,
+  tracks: Array.from({ length: n }, (_, i) => tr(`/p/${id}/${i}.mp3`, id)),
+  skipped: [{ path: `/p/${id}/bad.mp3`, reason: 'x', sourceId: id }]
+})
+
+describe('mergeLibrary', () => {
+  it('excludes disabled and unavailable sources from tracks but reports their status', () => {
+    const lib = mergeLibrary([
+      { source: src('a'), available: true, result: res('a', 2) },
+      { source: src('b', false), available: true, result: res('b', 3) },
+      { source: src('c'), available: false, result: null }
+    ])
+    expect(lib.tracks.map((t) => t.sourceId)).toEqual(['a', 'a'])
+    expect(lib.skipped.map((s) => s.sourceId)).toEqual(['a'])
+    expect(lib.sources).toEqual([
+      { id: 'a', available: true, trackCount: 2, skippedCount: 1 },
+      { id: 'b', available: true, trackCount: 3, skippedCount: 1 },
+      { id: 'c', available: false, trackCount: 0, skippedCount: 0 }
+    ])
+  })
+})
+
+describe('existing v2 cache is reused', () => {
+  it('keeps CACHE_VERSION=2 and does not re-parse cached files, re-tagging sourceId', async () => {
+    expect(CACHE_VERSION).toBe(2)
+    const root = mkdtempSync(join(tmpdir(), 'tm-v2-'))
+    const ud = mkdtempSync(join(tmpdir(), 'tm-v2ud-'))
+    try {
+      const f = join(root, 'a.mp3')
+      writeFileSync(f, 'x')
+      const st = require('fs').statSync(f)
+      const old = { ...tr(f, ''), sourceId: undefined } // voce scritta prima di sourceId
+      writeFileSync(join(ud, 'cache.json'), JSON.stringify({ version: 2, entries: { [f]: { mtimeMs: st.mtimeMs, size: st.size, track: old } } }))
+      const cache = await loadCache(ud)
+      expect(Object.keys(cache)).toEqual([f])
+      let parsed = 0
+      const r = await scanFolder(root, undefined, { cache, sourceId: 'S1', parser: async () => { parsed++; return {} } })
+      expect(parsed).toBe(0)
+      expect(r.tracks[0].sourceId).toBe('S1')
+      void saveCache; void mkdirSync
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(ud, { recursive: true, force: true })
+    }
+  })
+})

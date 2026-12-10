@@ -1,7 +1,7 @@
 import { app, BrowserWindow, protocol, session } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
-import { registerIpc, getLastScan } from './ipc'
+import { registerIpc, getActiveTrackPath } from './ipc'
 import { serveAudio } from './audio'
 import { isTrustedUrl } from './validate'
 
@@ -64,7 +64,7 @@ app.whenReady().then(() => {
     } catch {
       return new Response('Bad request', { status: 400 })
     }
-    return serveAudio(id, req.headers.get('range'), (i) => getLastScan()?.tracks.find((t) => t.id === i)?.path)
+    return serveAudio(id, req.headers.get('range'), getActiveTrackPath)
   })
   // L'app non usa permessi (camera, geolocalizzazione, ecc.): nega tutto.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))

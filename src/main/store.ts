@@ -9,7 +9,7 @@ export interface CacheEntry {
   track: Track
 }
 /** Incrementare quando cambia la forma di Track: una cache con versione diversa viene ignorata. */
-export const CACHE_VERSION = 3
+export const CACHE_VERSION = 2
 export type ScanCache = Record<string, CacheEntry>
 
 export interface Settings {

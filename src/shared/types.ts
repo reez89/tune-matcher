@@ -18,4 +18,4 @@ export interface LibraryResult {
   skipped: { path: string; reason: string; sourceId: string }[];
   sources: SourceStatus[];
 }
-export interface ScanProgress { sourceId: string; done: number; total: number; }
+export interface ScanProgress { sourceId: string; label: string; done: number; total: number; }

@@ -1,18 +1,20 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ExportResult, ScanResult } from '../shared/types'
+import type { ExportResult, LibraryResult, ScanProgress, Source } from '../shared/types'
 
 // Canali duplicati da src/main/ipc.ts (il preload sandboxed non può importare moduli locali a runtime).
 const api = {
-  pickFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:pick-folder'),
-  getAppleMusicFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:get-apple-music-folder'),
-  getLastFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:get-last-folder'),
-  getCachedLibrary: (root: string): Promise<ScanResult | null> => ipcRenderer.invoke('tm:get-cached-library', root),
-  scan: (root: string): Promise<ScanResult> => ipcRenderer.invoke('tm:scan', root),
-  onScanProgress: (cb: (done: number, total: number) => void): (() => void) => {
-    const listener = (_e: Electron.IpcRendererEvent, done: number, total: number): void => cb(done, total)
+  getSources: (): Promise<(Source & { available: boolean })[]> => ipcRenderer.invoke('tm:get-sources'),
+  addSource: (): Promise<{ source?: Source; error?: string }> => ipcRenderer.invoke('tm:add-source'),
+  removeSource: (id: string): Promise<void> => ipcRenderer.invoke('tm:remove-source', id),
+  setSourceEnabled: (id: string, enabled: boolean): Promise<void> => ipcRenderer.invoke('tm:set-source-enabled', id, enabled),
+  getCachedLibrary: (): Promise<LibraryResult> => ipcRenderer.invoke('tm:get-cached-library'),
+  scanAll: (): Promise<LibraryResult> => ipcRenderer.invoke('tm:scan-all'),
+  onScanProgress: (cb: (p: ScanProgress) => void): (() => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, p: ScanProgress): void => cb(p)
     ipcRenderer.on('tm:scan-progress', listener)
     return () => ipcRenderer.removeListener('tm:scan-progress', listener)
   },
+  getAppleMusicFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:get-apple-music-folder'),
   exportPlaylist: (name: string, trackIds: string[], overwrite: boolean): Promise<ExportResult> =>
     ipcRenderer.invoke('tm:export-playlist', name, trackIds, overwrite),
   isSeratoRunning: (): Promise<boolean> => ipcRenderer.invoke('tm:is-serato-running')

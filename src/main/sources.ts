@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { basename, resolve, sep } from 'path'
-import type { Source } from '@shared/types'
+import type { LibraryResult, ScanResult, Source } from '@shared/types'
 
 export type SourceKind = Source['kind']
 
@@ -44,4 +44,23 @@ export function migrateSources(
   if (settings.lastFolder) add(settings.lastFolder)
   if (appleMusicPath) add(appleMusicPath)
   return list
+}
+
+/** Unione delle sorgenti: solo quelle abilitate e disponibili contribuiscono ai brani; tutte compaiono in `sources`. */
+export function mergeLibrary(
+  results: { source: Source; available: boolean; result: ScanResult | null }[]
+): LibraryResult {
+  const out: LibraryResult = { tracks: [], skipped: [], sources: [] }
+  for (const { source, available, result } of results) {
+    out.sources.push({
+      id: source.id,
+      available,
+      trackCount: result?.tracks.length ?? 0,
+      skippedCount: result?.skipped.length ?? 0
+    })
+    if (!source.enabled || !available || !result) continue
+    out.tracks.push(...result.tracks)
+    out.skipped.push(...result.skipped)
+  }
+  return out
 }
