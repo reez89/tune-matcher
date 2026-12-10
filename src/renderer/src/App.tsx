@@ -131,6 +131,7 @@ export default function App(): JSX.Element {
         appleMusicFolder={lib.appleMusicFolder}
         onUseAppleMusic={lib.useAppleMusic}
         scanning={lib.scanning}
+        refreshing={lib.refreshing}
         progress={lib.progress}
         search={search}
         onSearch={setSearch}

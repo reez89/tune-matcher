@@ -3,6 +3,7 @@ interface Props {
   appleMusicFolder: string | null
   onUseAppleMusic: () => void
   scanning: boolean
+  refreshing?: boolean
   progress: { done: number; total: number }
   search: string
   onSearch: (v: string) => void
@@ -44,7 +45,13 @@ export function TopBar(p: Props): JSX.Element {
         <button className="btn" onClick={p.onRescan} disabled={p.scanning}>
           Riscansiona
         </button>
-        {p.scanning && (
+        {p.scanning && p.refreshing && (
+          <span className="muted refresh-note">
+            <span className="spinner" aria-hidden />
+            Aggiornamento libreria…{p.progress.total > 0 ? ` ${p.progress.done}/${p.progress.total}` : ''}
+          </span>
+        )}
+        {p.scanning && !p.refreshing && (
           <span className="muted">
             Analisi {p.progress.done}/{p.progress.total}
           </span>
@@ -73,7 +80,7 @@ export function TopBar(p: Props): JSX.Element {
         </label>
       </div>
       <div className="progress" aria-hidden>
-        {p.scanning && <div className="progress-bar" style={{ width: `${pct}%` }} />}
+        {p.scanning && !p.refreshing && <div className="progress-bar" style={{ width: `${pct}%` }} />}
       </div>
     </header>
   )
