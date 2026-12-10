@@ -6,14 +6,22 @@ export type SortDir = 'asc' | 'desc'
 const norm = (s: string): string =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+/** Token della ricerca (normalizzati, senza accenti). */
+export const searchTokens = (query: string): string[] => norm(query).split(/\s+/).filter(Boolean)
+
+/** Vero se titolo+artista contengono tutti i token (AND). */
+export const trackMatchesTokens = (t: Track, tokens: string[]): boolean => {
+  if (tokens.length === 0) return true
+  const hay = norm(`${t.title} ${t.artist}`)
+  return tokens.every((tok) => hay.includes(tok))
+}
+
 export function filterTracks(tracks: Track[], search: string, keyFilter: CamelotKey | null): Track[] {
-  const tokens = norm(search).split(/\s+/).filter(Boolean)
+  const tokens = searchTokens(search)
   if (tokens.length === 0 && !keyFilter) return tracks
   return tracks.filter((t) => {
     if (keyFilter && t.key !== keyFilter) return false
-    if (tokens.length === 0) return true
-    const hay = norm(`${t.title} ${t.artist}`)
-    return tokens.every((tok) => hay.includes(tok))
+    return trackMatchesTokens(t, tokens)
   })
 }
 

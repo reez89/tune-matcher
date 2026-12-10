@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { PlayerContext, usePlayer } from './hooks/usePlayer'
 import { PlayerBar } from './components/PlayerBar'
@@ -26,6 +26,8 @@ export default function App(): JSX.Element {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   const [search, setSearch] = useState('')
   const [tolerance, setTolerance] = useState(0.06)
+  const [matchQuery, setMatchQuery] = useState('')
+  const matchInputRef = useRef<HTMLInputElement>(null)
   const [energyBoost, setEnergyBoost] = useState(false)
   const [mode, setMode] = useState<MatchMode>(() =>
     localStorage.getItem('tune-matcher.mode') === 'instrumental' ? 'instrumental' : 'acappella'
@@ -78,6 +80,11 @@ export default function App(): JSX.Element {
         e.preventDefault()
         if (player.currentId) player.toggle(player.currentId)
         else if (sel) player.toggle(sel.id)
+      } else if (e.key === '/') {
+        if (matchInputRef.current) {
+          e.preventDefault()
+          matchInputRef.current.focus()
+        }
       } else if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault()
         player.skip(e.key === 'ArrowLeft' ? -10 : 10)
@@ -176,7 +183,7 @@ export default function App(): JSX.Element {
                 </button>
               ))}
             </div>
-            <MatchList mode={mode} selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
+            <MatchList query={matchQuery} onQuery={setMatchQuery} inputRef={matchInputRef} mode={mode} selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
           </div>
         </section>
         <section className="panel">

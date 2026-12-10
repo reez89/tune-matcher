@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Match, MatchMode, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
+import { filterMatches } from '../lib/matches'
 import { formatBpm } from '../lib/library'
 
 const REL: Record<Match['relation'], string> = {
@@ -68,6 +70,9 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
 }
 
 interface Props {
+  query: string
+  onQuery: (q: string) => void
+  inputRef: React.RefObject<HTMLInputElement>
   mode: MatchMode
   selected: Track | null
   matches: Match[]
@@ -75,22 +80,50 @@ interface Props {
   onAdd: (id: string) => void
 }
 
-export function MatchList({ mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+export function MatchList({ query, onQuery, inputRef, mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+  const shown = useMemo(() => filterMatches(matches, query), [matches, query])
   if (!selected) return null
   if (selected.key == null || selected.bpm == null)
     return <div className="matches-msg">Questo brano non ha chiave o BPM nei tag: analizzalo in Serato.</div>
   return (
     <div className="matches">
       <h3 className="matches-title">
-        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({matches.length})
+        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({query.trim() ? `${shown.length} di ${matches.length}` : matches.length})
       </h3>
       <p className="matches-help">
         {mode === 'acappella'
           ? `Strumentale di «${selected.title}» + acappella del brano in lista`
           : `Acappella di «${selected.title}» + strumentale del brano in lista`}
       </p>
+      <div className="match-search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          ref={inputRef}
+          value={query}
+          placeholder="Cerca nei compatibili…"
+          aria-label="Cerca nei compatibili"
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.preventDefault()
+              onQuery('')
+            }
+          }}
+        />
+        {query && (
+          <button className="match-search-clear" onClick={() => onQuery('')} aria-label="Svuota ricerca">
+            ✕
+          </button>
+        )}
+      </div>
       {matches.length === 0 && <div className="matches-msg">Nessun brano compatibile con la tolleranza attuale.</div>}
-      {matches.map((m) => (
+      {matches.length > 0 && shown.length === 0 && (
+        <div className="matches-msg">Nessun compatibile corrisponde a «{query.trim()}»</div>
+      )}
+      {shown.map((m) => (
         <MatchRow key={m.track.id} m={m} onSelect={onSelect} onAdd={onAdd} />
       ))}
     </div>

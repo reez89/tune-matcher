@@ -213,3 +213,9 @@ body {
 .btn-music.active { border-color: var(--accent); color: var(--accent); }
 .banner-group { display: block; padding: 3px 0; color: var(--text); }
 .banner-groups { margin-top: 4px; }
+
+.match-search { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 0 8px; height: 28px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--muted); transition: border-color 150ms; }
+.match-search:focus-within { border-color: var(--accent); }
+.match-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; }
+.match-search-clear { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; transition: color 120ms; }
+.match-search-clear:hover { color: var(--text); }
