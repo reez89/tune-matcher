@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import type { CamelotKey, Track } from '@shared/types'
+import { KeyChip } from './KeyChip'
+import { formatBpm, type SortBy, type SortDir } from '../lib/library'
+
+interface Props {
+  rows: Track[]
+  total: number
+  selectedId: string | null
+  onSelect: (id: string) => void
+  sortBy: SortBy | null
+  sortDir: SortDir
+  onSort: (by: SortBy) => void
+  keyFilter: CamelotKey | null
+  onClearKeyFilter: () => void
+}
+
+const ROW_H = 30
+const COLS: { by: SortBy; label: string; cls: string }[] = [
+  { by: 'title', label: 'Titolo', cls: 'c-title' },
+  { by: 'artist', label: 'Artista', cls: 'c-artist' },
+  { by: 'bpm', label: 'BPM', cls: 'c-bpm' },
+  { by: 'key', label: 'Chiave', cls: 'c-key' }
+]
+
+export function LibraryTable(p: Props): JSX.Element {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const virt = useVirtualizer({
+    count: p.rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_H,
+    overscan: 12,
+    scrollPaddingStart: ROW_H
+  })
+  const idx = p.selectedId ? p.rows.findIndex((r) => r.id === p.selectedId) : -1
+
+  useEffect(() => {
+    if (idx >= 0) virt.scrollToIndex(idx, { align: 'auto' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.selectedId])
+
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    if (p.rows.length === 0) return
+    const next = idx < 0 ? 0 : Math.min(p.rows.length - 1, Math.max(0, idx + (e.key === 'ArrowDown' ? 1 : -1)))
+    p.onSelect(p.rows[next].id)
+  }
+
+  return (
+    <div className="lib">
+      {p.keyFilter && (
+        <div className="lib-filter">
+          <button className="filter-chip" onClick={p.onClearKeyFilter}>
+            Filtro: <KeyChip keyName={p.keyFilter} /> ✕
+          </button>
+        </div>
+      )}
+      <div className="lib-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown}>
+        <div className="lib-head">
+          {COLS.map((c) => (
+            <button key={c.by} className={`${c.cls} lib-th`} onClick={() => p.onSort(c.by)}>
+              {c.label}
+              {p.sortBy === c.by && <span className="sort-ind">{p.sortDir === 'asc' ? '▲' : '▼'}</span>}
+            </button>
+          ))}
+        </div>
+        {p.rows.length === 0 ? (
+          <div className="lib-empty">Nessun brano trovato</div>
+        ) : (
+          <div style={{ height: virt.getTotalSize(), position: 'relative' }}>
+            {virt.getVirtualItems().map((v) => {
+              const t = p.rows[v.index]
+              return (
+                <div
+                  key={t.id}
+                  className={`lib-row${t.id === p.selectedId ? ' selected' : ''}`}
+                  style={{ transform: `translateY(${v.start}px)`, height: ROW_H }}
+                  onClick={() => p.onSelect(t.id)}
+                >
+                  <span className="c-title cell">{t.title || '—'}</span>
+                  <span className="c-artist cell muted">{t.artist || '—'}</span>
+                  <span className="c-bpm cell">{formatBpm(t.bpm)}</span>
+                  <span className="c-key cell">
+                    <KeyChip keyName={t.key} />
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      <div className="lib-count">
+        {p.rows.length} brani{p.rows.length !== p.total ? ` di ${p.total}` : ''}
+      </div>
+    </div>
+  )
+}
