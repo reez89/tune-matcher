@@ -1,7 +1,8 @@
-import { app, BrowserWindow, session } from 'electron'
+import { app, BrowserWindow, protocol, session } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
-import { registerIpc } from './ipc'
+import { registerIpc, getLastScan } from './ipc'
+import { serveAudio } from './audio'
 import { isTrustedUrl } from './validate'
 
 function createWindow(): void {
@@ -48,7 +49,23 @@ const rendererUrl = process.env['ELECTRON_RENDERER_URL']
 const indexFile = join(__dirname, '../renderer/index.html')
 const trusted = { rendererUrl, indexFileUrl: pathToFileURL(indexFile).href }
 
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'tm-audio', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }
+])
+
 app.whenReady().then(() => {
+  // tm-audio://track/<encodeURIComponent(id)>: serve solo gli id dell'ultima scansione.
+  protocol.handle('tm-audio', (req) => {
+    let id: string
+    try {
+      const url = new URL(req.url)
+      if (url.hostname !== 'track') return new Response('Not found', { status: 404 })
+      id = decodeURIComponent(url.pathname.slice(1))
+    } catch {
+      return new Response('Bad request', { status: 400 })
+    }
+    return serveAudio(id, req.headers.get('range'), (i) => getLastScan()?.tracks.find((t) => t.id === i)?.path)
+  })
   // L'app non usa permessi (camera, geolocalizzazione, ecc.): nega tutto.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)

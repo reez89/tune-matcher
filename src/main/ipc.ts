@@ -14,6 +14,10 @@ export const CHANNELS = {
   isSeratoRunning: 'tm:is-serato-running'
 } as const
 
+// Ultima scansione, condivisa con il protocollo tm-audio e con l'export.
+let lastScan: ScanResult | null = null
+export const getLastScan = (): ScanResult | null => lastScan
+
 /** Cartelle che l'utente ha scelto (dialog) o che erano l'ultima cartella salvata: le sole scansionabili. */
 export function registerIpc(trusted: TrustedOrigins): void {
   const approvedRoots = new Set<string>()
@@ -27,8 +31,6 @@ export function registerIpc(trusted: TrustedOrigins): void {
       return fn(event, ...args)
     }
   const userData = app.getPath('userData')
-  // Ultima scansione in memoria: gli id dell'export devono appartenerle.
-  let lastScan: ScanResult | null = null
 
   ipcMain.handle(CHANNELS.pickFolder, guard(async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
