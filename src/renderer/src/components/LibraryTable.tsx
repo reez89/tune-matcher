@@ -8,6 +8,7 @@ import { formatBpm, type SortBy, type SortDir } from '../lib/library'
 interface Props {
   rows: Track[]
   total: number
+  loading?: { done: number; total: number } | null
   selectedId: string | null
   onSelect: (id: string) => void
   onAdd: (id: string) => void
@@ -69,7 +70,17 @@ export function LibraryTable(p: Props): JSX.Element {
             </button>
           ))}
         </div>
-        {p.rows.length === 0 ? (
+        {p.loading ? (
+          <div className="lib-loading">
+            <div>{p.loading.total > 0 ? `Analisi della libreria… ${p.loading.done}/${p.loading.total}` : 'Ricerca dei file…'}</div>
+            <div className="lib-loading-bar">
+              <div style={{ width: p.loading.total > 0 ? `${(p.loading.done / p.loading.total) * 100}%` : '0%' }} />
+            </div>
+            <div className="muted lib-loading-note">
+              La prima analisi di una libreria grande può richiedere alcuni minuti; le successive saranno immediate.
+            </div>
+          </div>
+        ) : p.rows.length === 0 ? (
           <div className="lib-empty">Nessun brano trovato</div>
         ) : (
           <div style={{ height: virt.getTotalSize(), position: 'relative' }}>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { bootLibrary } from '../lib/boot'
 import type { ScanResult } from '@shared/types'
 
 export function useLibrary() {
@@ -31,11 +32,12 @@ export function useLibrary() {
     if (started.current) return
     started.current = true
     void window.api.getAppleMusicFolder().then(setAppleMusicFolder).catch(() => setAppleMusicFolder(null))
-    void window.api
-      .getLastFolder()
-      .then((last) => (last ? run(last) : undefined))
-      .catch((e) => setError(String(e)))
-      .finally(() => setBooting(false))
+    void bootLibrary({
+      getLastFolder: () => window.api.getLastFolder(),
+      run,
+      onBooted: () => setBooting(false),
+      onError: setError
+    })
   }, [run])
 
   const chooseFolder = useCallback(async () => {

@@ -120,7 +120,7 @@ export default function App(): JSX.Element {
     }
   }
 
-  if (lib.booting) return <div className="app" />
+  if (lib.booting) return <div className="app boot"><div className="brand brand-lg">Tune Matcher<span className="accent">.</span></div></div>
   if (!lib.folder) return <Onboarding onChoose={lib.chooseFolder} error={lib.error} onUseAppleMusic={lib.appleMusicFolder ? lib.useAppleMusic : null} />
 
   return (
@@ -150,6 +150,7 @@ export default function App(): JSX.Element {
           <LibraryTable
             rows={rows}
             total={tracks?.length ?? 0}
+            loading={!lib.scan && lib.scanning ? lib.progress : null}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onAdd={pl.add}
