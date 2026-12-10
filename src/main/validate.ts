@@ -27,3 +27,29 @@ export function assertString(v: unknown, label: string): string {
   if (typeof v !== 'string') throw new Error(`${label} non valido`)
   return v
 }
+
+export interface TrustedOrigins {
+  /** URL del dev server (solo in sviluppo). */
+  rendererUrl?: string
+  /** file:// URL dell'index.html di produzione. */
+  indexFileUrl: string
+}
+
+/** Vero solo se `url` è la pagina del renderer attesa (dev server per origin, prod per file esatto). */
+export function isTrustedUrl(url: string | undefined | null, t: TrustedOrigins): boolean {
+  if (!url) return false
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  if (t.rendererUrl) {
+    try {
+      return u.origin !== 'null' && u.origin === new URL(t.rendererUrl).origin
+    } catch {
+      return false
+    }
+  }
+  return u.protocol === 'file:' && u.href.split(/[?#]/)[0] === t.indexFileUrl
+}

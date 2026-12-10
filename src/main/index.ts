@@ -1,6 +1,8 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { registerIpc } from './ipc'
+import { isTrustedUrl } from './validate'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -20,18 +22,27 @@ function createWindow(): void {
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
-  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
-  win.webContents.on('will-navigate', (event, url) => {
-    if (rendererUrl && url.startsWith(rendererUrl)) return
-    event.preventDefault()
-  })
+  // Nessuna navigazione fuori dal renderer atteso (origin esatto in dev, file esatto in prod); niente webview.
+  const block = (event: { preventDefault: () => void }, url: string): void => {
+    if (!isTrustedUrl(url, trusted)) event.preventDefault()
+  }
+  win.webContents.on('will-navigate', block)
+  win.webContents.on('will-redirect', block)
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault())
 
   if (rendererUrl) win.loadURL(rendererUrl)
-  else win.loadFile(join(__dirname, '../renderer/index.html'))
+  else win.loadFile(indexFile)
 }
 
+const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+const indexFile = join(__dirname, '../renderer/index.html')
+const trusted = { rendererUrl, indexFileUrl: pathToFileURL(indexFile).href }
+
 app.whenReady().then(() => {
-  registerIpc()
+  // L'app non usa permessi (camera, geolocalizzazione, ecc.): nega tutto.
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  registerIpc(trusted)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

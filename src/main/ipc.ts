@@ -3,7 +3,7 @@ import type { ExportResult, ScanResult, Track } from '@shared/types'
 import { scanFolder } from './scanner'
 import { loadCache, saveCache, loadSettings, saveSettings } from './store'
 import { exportPlaylist, isSeratoRunning } from './serato'
-import { assertRootDir, assertString, assertStringArray } from './validate'
+import { assertRootDir, assertString, assertStringArray, isTrustedUrl, type TrustedOrigins } from './validate'
 
 export const CHANNELS = {
   pickFolder: 'tm:pick-folder',
@@ -14,30 +14,46 @@ export const CHANNELS = {
   isSeratoRunning: 'tm:is-serato-running'
 } as const
 
-export function registerIpc(): void {
+/** Cartelle che l'utente ha scelto (dialog) o che erano l'ultima cartella salvata: le sole scansionabili. */
+export function registerIpc(trusted: TrustedOrigins): void {
+  const approvedRoots = new Set<string>()
+  const guard =
+    <A extends unknown[], R>(fn: (event: Electron.IpcMainInvokeEvent, ...args: A) => R) =>
+    (event: Electron.IpcMainInvokeEvent, ...args: A): R => {
+      const frame = event.senderFrame
+      if (!frame || frame !== event.sender.mainFrame || !isTrustedUrl(frame.url, trusted)) {
+        throw new Error('Mittente IPC non autorizzato')
+      }
+      return fn(event, ...args)
+    }
   const userData = app.getPath('userData')
   // Ultima scansione in memoria: gli id dell'export devono appartenerle.
   let lastScan: ScanResult | null = null
 
-  ipcMain.handle(CHANNELS.pickFolder, async (event) => {
+  ipcMain.handle(CHANNELS.pickFolder, guard(async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     const opts = { properties: ['openDirectory' as const], title: 'Scegli la cartella della tua musica' }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
-    return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0]
-  })
+    if (res.canceled || res.filePaths.length === 0) return null
+    approvedRoots.add(res.filePaths[0])
+    return res.filePaths[0]
+  }))
 
-  ipcMain.handle(CHANNELS.getLastFolder, async () => {
+  ipcMain.handle(CHANNELS.getLastFolder, guard(async () => {
     const { lastFolder } = await loadSettings(userData)
     if (!lastFolder) return null
     try {
-      return await assertRootDir(lastFolder)
+      const root = await assertRootDir(lastFolder)
+      approvedRoots.add(root)
+      return root
     } catch {
       return null
     }
-  })
+  }))
 
-  ipcMain.handle(CHANNELS.scan, async (event, rootArg: unknown) => {
+  ipcMain.handle(CHANNELS.scan, guard(async (event, rootArg: unknown) => {
     const root = await assertRootDir(rootArg)
+    if (!approvedRoots.has(root)) throw new Error('Cartella non selezionata dall’utente')
     const cache = await loadCache(userData)
     const sender = event.sender
     const result = await scanFolder(
@@ -51,11 +67,11 @@ export function registerIpc(): void {
     await saveCache(userData, cache)
     await saveSettings(userData, { ...(await loadSettings(userData)), lastFolder: root })
     return result
-  })
+  }))
 
   ipcMain.handle(
     CHANNELS.exportPlaylist,
-    async (_e, name: unknown, trackIds: unknown, overwrite: unknown): Promise<ExportResult> => {
+    guard(async (_e, name: unknown, trackIds: unknown, overwrite: unknown): Promise<ExportResult> => {
       try {
         const playlistName = assertString(name, 'Nome')
         const ids = assertStringArray(trackIds)
@@ -69,8 +85,8 @@ export function registerIpc(): void {
       } catch (e) {
         return { status: 'error', crates: [], message: (e as Error).message }
       }
-    }
+    })
   )
 
-  ipcMain.handle(CHANNELS.isSeratoRunning, () => isSeratoRunning())
+  ipcMain.handle(CHANNELS.isSeratoRunning, guard(() => isSeratoRunning()))
 }

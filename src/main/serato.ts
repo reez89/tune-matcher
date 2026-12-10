@@ -1,17 +1,31 @@
 import { promises as fs } from 'fs'
 import { execFile } from 'child_process'
 import { homedir } from 'os'
-import { dirname, join } from 'path'
+import { randomBytes } from 'crypto'
+import { dirname, join, relative, isAbsolute, sep } from 'path'
 import type { ExportResult, Track } from '@shared/types'
 
 const CRATE_VERSION = '1.0/Serato ScratchLive Crate'
 const DEFAULT_NAME = 'Tune Matcher'
 
+const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i
+
 export function sanitizeCrateName(n: string): string {
-  let s = n.replace(/[/\\:*?"<>|\u0000-\u001f]/g, '')
+  // separatori, caratteri riservati, controlli C0/C1/DEL e bidi/zero-width
+  let s = n.normalize('NFC').replace(/[/\\:*?"<>|\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
   while (s.includes('%%')) s = s.replace(/%%/g, '')
-  s = s.trim().replace(/^\.+/, '').trim().slice(0, 100).trim()
-  return s || DEFAULT_NAME
+  s = s.trim().replace(/^\.+/, '').replace(/[. ]+$/, '').trim()
+  s = Array.from(s).slice(0, 100).join('').trim() // niente coppie surrogate spezzate
+  if (!s || RESERVED.test(s)) return DEFAULT_NAME
+  return s
+}
+
+/** Il percorso risolto deve stare dentro `base` (difesa in profondità contro il path traversal). */
+export function assertInside(base: string, file: string): void {
+  const rel = relative(base, file)
+  if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) {
+    throw new Error('Percorso di destinazione non valido')
+  }
 }
 
 function utf16be(s: string): Buffer {
@@ -42,7 +56,7 @@ export interface CratePlan {
 export function planCrates(absPaths: string[], home: string): CratePlan[] {
   const groups = new Map<string, CratePlan>()
   for (const p of absPaths) {
-    const m = /^\/Volumes\/([^/]+)\/(.+)$/.exec(p)
+    const m = /^\/Volumes\/(?!\.{1,2}\/)([^/]+)\/(.+)$/.exec(p)
     const seratoDir = m ? `/Volumes/${m[1]}/_Serato_` : join(home, 'Music', '_Serato_')
     const entry = m ? m[2] : p.replace(/^\/+/, '')
     let g = groups.get(seratoDir)
@@ -52,14 +66,26 @@ export function planCrates(absPaths: string[], home: string): CratePlan[] {
   return [...groups.values()]
 }
 
+/** lstat: non segue i symlink (un link pendente conta come esistente). */
 const exists = (p: string): Promise<boolean> =>
-  fs.access(p).then(() => true, () => false)
+  fs.lstat(p).then(() => true, () => false)
+
+/** Rifiuta destinazioni che sono symlink o non file regolari (il file) / symlink (la cartella finale). */
+async function assertSafeTarget(file: string): Promise<void> {
+  const dir = dirname(file)
+  const d = await fs.lstat(dir).catch(() => null)
+  if (d && (d.isSymbolicLink() || !d.isDirectory())) throw new Error('Cartella di destinazione non sicura')
+  const f = await fs.lstat(file).catch(() => null)
+  if (f && !f.isFile()) throw new Error('Il file di destinazione non è un file regolare')
+}
 
 async function writeAtomic(file: string, data: Buffer | string): Promise<void> {
   await fs.mkdir(dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.tmp`
+  await assertSafeTarget(file)
+  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
   try {
-    await fs.writeFile(tmp, data)
+    await fs.writeFile(tmp, data, { flag: 'wx', mode: 0o644 }) // wx: fallisce se tmp esiste (anche symlink)
+    await assertSafeTarget(file)
     await fs.rename(tmp, file)
   } catch (e) {
     await fs.rm(tmp, { force: true })
@@ -68,12 +94,12 @@ async function writeAtomic(file: string, data: Buffer | string): Promise<void> {
 }
 
 function buildM3u(tracks: Track[]): string {
-  const clean = (s: string): string => s.replace(/[\r\n]+/g, ' ').trim()
+  const clean = (s: string): string => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim()
   const lines = ['#EXTM3U']
   for (const t of tracks) {
     const label = t.artist ? `${clean(t.artist)} - ${clean(t.title)}` : clean(t.title)
     const dur = t.durationSec != null && t.durationSec >= 0 ? Math.round(t.durationSec) : -1
-    lines.push(`#EXTINF:${dur},${label}`, t.path)
+    lines.push(`#EXTINF:${dur},${label}`, clean(t.path))
   }
   return lines.join('\n') + '\n'
 }
@@ -93,7 +119,14 @@ export async function exportPlaylist(
     file: join(p.seratoDir, 'Subcrates', `${safeName}.crate`),
     data: encodeCrate(p.entries)
   }))
-  const m3uPath = join(home, 'Music', 'Tune Matcher', `${safeName}.m3u`)
+  const m3uBase = join(home, 'Music', 'Tune Matcher')
+  const m3uPath = join(m3uBase, `${safeName}.m3u`)
+  try {
+    plans.forEach((p, i) => assertInside(join(p.seratoDir, 'Subcrates'), targets[i].file))
+    assertInside(m3uBase, m3uPath)
+  } catch (e) {
+    return { status: 'error', crates: [], message: (e as Error).message }
+  }
 
   if (!overwrite) {
     const existing: string[] = []

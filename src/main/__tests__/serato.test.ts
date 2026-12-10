@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, symlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { Track } from '@shared/types'
@@ -128,5 +128,25 @@ describe('exportPlaylist', () => {
   it('empty name falls back to "Tune Matcher"', async () => {
     const res = await exportPlaylist('%%', tracks, false, home)
     expect(res.crates[0]).toBe(crateFile('Tune Matcher'))
+  })
+  it('path traversal in the name stays inside Subcrates and Tune Matcher', async () => {
+    const res = await exportPlaylist('../../x', tracks, false, home)
+    expect(res.status).toBe('ok')
+    expect(res.crates).toEqual([crateFile('x')])
+    expect(res.m3u).toBe(join(home, 'Music', 'Tune Matcher', 'x.m3u'))
+    expect(sanitizeCrateName('..')).toBe('Tune Matcher')
+    expect(sanitizeCrateName('CON')).toBe('Tune Matcher')
+    expect(sanitizeCrateName('a\u0000b\u007fc')).toBe('abc')
+  })
+
+  it('refuses to write through a symlinked destination', async () => {
+    const sub = join(home, 'Music', '_Serato_', 'Subcrates')
+    mkdirSync(sub, { recursive: true })
+    const outside = join(home, 'outside.crate')
+    writeFileSync(outside, 'keep')
+    symlinkSync(outside, join(sub, 'Evil.crate'))
+    const res = await exportPlaylist('Evil', tracks, true, home)
+    expect(res.status).toBe('error')
+    expect(readFileSync(outside, 'utf8')).toBe('keep')
   })
 })
