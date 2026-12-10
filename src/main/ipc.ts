@@ -1,11 +1,11 @@
 import { app, dialog, ipcMain, BrowserWindow } from 'electron'
 import type { ExportResult, ScanResult, Track } from '@shared/types'
 import { scanFolder } from './scanner'
-import { loadCache, saveCache, loadSettings, saveSettings } from './store'
+import { saveCache, getSharedCache, loadSettings, saveSettings, saveSnapshot, loadSnapshot } from './store'
 import { homedir } from 'os'
 import { detectAppleMusicFolder } from './appleMusic'
 import { exportPlaylist, isSeratoRunning } from './serato'
-import { assertRootDir, assertString, assertStringArray, isTrustedUrl, type TrustedOrigins } from './validate'
+import { filterToRoot, assertRootDir, assertString, assertStringArray, isTrustedUrl, type TrustedOrigins } from './validate'
 
 export const CHANNELS = {
   pickFolder: 'tm:pick-folder',
@@ -14,6 +14,7 @@ export const CHANNELS = {
   scanProgress: 'tm:scan-progress',
   exportPlaylist: 'tm:export-playlist',
   isSeratoRunning: 'tm:is-serato-running',
+  getCachedLibrary: 'tm:get-cached-library',
   getAppleMusicFolder: 'tm:get-apple-music-folder'
 } as const
 
@@ -67,22 +68,52 @@ export function registerIpc(trusted: TrustedOrigins): void {
 
   ipcMain.handle(CHANNELS.getAppleMusicFolder, guard(() => approvedAppleMusic()))
 
+  // Snapshot dell'ultima scansione: avvio istantaneo, poi l'utente/renderer lancia scan() in background.
+  ipcMain.handle(CHANNELS.getCachedLibrary, guard(async (_e, rootArg: unknown) => {
+    const root = await assertRootDir(rootArg)
+    if (!approvedRoots.has(root)) throw new Error('Cartella non selezionata dall’utente')
+    const snap = await loadSnapshot(userData, root)
+    if (!snap) return null
+    const result = filterToRoot(snap, root)
+    if (!lastScan || lastScan.root !== root) lastScan = result // export e tm-audio funzionano subito
+    return result
+  }))
+
+  // Una sola scansione alla volta: stessa root → si riusa quella in corso; root diversa → la precedente viene annullata.
+  let current: { root: string; controller: AbortController; promise: Promise<ScanResult> } | null = null
+
   ipcMain.handle(CHANNELS.scan, guard(async (event, rootArg: unknown) => {
     const root = await assertRootDir(rootArg)
     if (!approvedRoots.has(root)) throw new Error('Cartella non selezionata dall’utente')
-    const cache = await loadCache(userData)
+    if (current?.root === root) return current.promise
+    current?.controller.abort()
+
+    const controller = new AbortController()
     const sender = event.sender
-    const result = await scanFolder(
-      root,
-      (done, total) => {
-        if (!sender.isDestroyed()) sender.send(CHANNELS.scanProgress, done, total)
-      },
-      { cache }
-    )
-    lastScan = result
-    await saveCache(userData, cache)
-    await saveSettings(userData, { ...(await loadSettings(userData)), lastFolder: root })
-    return result
+    const promise = (async (): Promise<ScanResult> => {
+      const cache = await getSharedCache(userData)
+      const result = await scanFolder(
+        root,
+        (done, total) => {
+          if (!sender.isDestroyed()) sender.send(CHANNELS.scanProgress, done, total)
+        },
+        { cache, signal: controller.signal, persist: (c) => saveCache(userData, c) }
+      )
+      lastScan = result
+      await saveSnapshot(userData, result)
+      await saveSettings(userData, { ...(await loadSettings(userData)), lastFolder: root })
+      return result
+    })()
+    const mine = { root, controller, promise }
+    current = mine
+    try {
+      return await promise
+    } catch (e) {
+      if (controller.signal.aborted) throw new Error('Scansione annullata')
+      throw e
+    } finally {
+      if (current === mine) current = null
+    }
   }))
 
   ipcMain.handle(

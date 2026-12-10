@@ -25,6 +25,12 @@ export type TagParser = (path: string) => Promise<RawTags>
 export interface ScanOptions {
   cache?: ScanCache
   parser?: TagParser
+  /** Annulla la scansione (la cache già riempita viene comunque salvata). */
+  signal?: AbortSignal
+  /** Salvataggio progressivo della cache (deve essere atomico). Chiamato anche a fine scansione/interruzione. */
+  persist?: (cache: ScanCache) => Promise<void>
+  persistEveryMs?: number
+  persistEveryNew?: number
 }
 
 const UNRECOGNIZED = 'formato audio non riconosciuto'
@@ -87,8 +93,10 @@ export const defaultParser: TagParser = async (path) => {
 async function walk(
   dir: string,
   files: string[],
-  skipped: ScanResult['skipped']
+  skipped: ScanResult['skipped'],
+  signal?: AbortSignal
 ): Promise<void> {
+  signal?.throwIfAborted()
   let entries
   try {
     entries = await fs.readdir(dir, { withFileTypes: true })
@@ -99,7 +107,7 @@ async function walk(
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue // nascosti e "._*"
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) await walk(full, files, skipped)
+    if (entry.isDirectory()) await walk(full, files, skipped, signal)
     else if (entry.isFile() && extname(entry.name).toLowerCase() === '.m4p') {
       skipped.push({ path: full, reason: DRM_REASON })
     } else if (entry.isFile() && EXTENSIONS.has(extname(entry.name).toLowerCase())) files.push(full)
@@ -132,49 +140,76 @@ export async function scanFolder(
   options: ScanOptions = {}
 ): Promise<ScanResult> {
   const parser = options.parser ?? defaultParser
-  const cache = options.cache
-  const files: string[] = []
-  const skipped: ScanResult['skipped'] = []
-  await walk(root, files, skipped)
-  files.sort()
+  const { cache, signal, persist } = options
+  const everyMs = options.persistEveryMs ?? 10_000
+  const everyNew = options.persistEveryNew ?? 500
 
-  const total = files.length
-  const results: (Track | null)[] = new Array(total).fill(null)
-  let done = 0
-  let lastEmit = 0
-  const emit = (force: boolean): void => {
-    if (!onProgress) return
-    const now = Date.now()
-    if (force || now - lastEmit >= PROGRESS_INTERVAL_MS) {
-      lastEmit = now
-      onProgress(done, total)
-    }
+  // Salvataggi serializzati; uno ogni `everyMs` o `everyNew` voci nuove.
+  let saving: Promise<void> = Promise.resolve()
+  let dirty = false
+  let newSince = 0
+  let lastPersist = Date.now()
+  const flush = (): Promise<void> => {
+    if (!persist || !cache || !dirty) return saving
+    dirty = false
+    newSince = 0
+    lastPersist = Date.now()
+    saving = saving.then(() => persist(cache)).catch(() => undefined)
+    return saving
   }
-  emit(true)
 
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < total) {
-      const i = next++
-      const path = files[i]
-      try {
-        const st = await fs.stat(path)
-        const hit = cache?.[path]
-        if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
-          results[i] = hit.track
-        } else {
-          const track = toTrack(path, await parser(path))
-          results[i] = track
-          if (cache) cache[path] = { mtimeMs: st.mtimeMs, size: st.size, track }
-        }
-      } catch (e) {
-        skipped.push({ path, reason: (e as Error).message })
+  try {
+    const files: string[] = []
+    const skipped: ScanResult['skipped'] = []
+    await walk(root, files, skipped, signal)
+    files.sort()
+
+    const total = files.length
+    const results: (Track | null)[] = new Array(total).fill(null)
+    let done = 0
+    let lastEmit = 0
+    const emit = (force: boolean): void => {
+      if (!onProgress) return
+      const now = Date.now()
+      if (force || now - lastEmit >= PROGRESS_INTERVAL_MS) {
+        lastEmit = now
+        onProgress(done, total)
       }
-      done++
-      emit(done === total)
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker))
+    emit(true)
 
-  return { root, tracks: results.filter((t): t is Track => t !== null), skipped }
+    let next = 0
+    const worker = async (): Promise<void> => {
+      while (next < total) {
+        signal?.throwIfAborted()
+        const i = next++
+        const path = files[i]
+        try {
+          const st = await fs.stat(path)
+          const hit = cache?.[path]
+          if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+            results[i] = hit.track
+          } else {
+            const track = toTrack(path, await parser(path))
+            results[i] = track
+            if (cache) {
+              cache[path] = { mtimeMs: st.mtimeMs, size: st.size, track }
+              dirty = true
+              if (++newSince >= everyNew || Date.now() - lastPersist >= everyMs) void flush()
+            }
+          }
+        } catch (e) {
+          if (signal?.aborted) throw e
+          skipped.push({ path, reason: (e as Error).message })
+        }
+        done++
+        emit(done === total)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker))
+
+    return { root, tracks: results.filter((t): t is Track => t !== null), skipped }
+  } finally {
+    await flush() // anche su errore/abort: le voci già lette restano su disco
+  }
 }

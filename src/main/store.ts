@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import type { Track } from '@shared/types'
+import type { ScanResult, Track } from '@shared/types'
 
 export interface CacheEntry {
   mtimeMs: number
@@ -44,3 +44,36 @@ export const loadSettings = (userDataDir: string): Promise<Settings> =>
 
 export const saveSettings = (userDataDir: string, s: Settings): Promise<void> =>
   writeJsonAtomic(join(userDataDir, 'settings.json'), s)
+
+// Cache condivisa in memoria (una per userData dir), caricata una sola volta.
+const memCaches = new Map<string, Promise<ScanCache>>()
+export function getSharedCache(userDataDir: string): Promise<ScanCache> {
+  let p = memCaches.get(userDataDir)
+  if (!p) memCaches.set(userDataDir, (p = loadCache(userDataDir)))
+  return p
+}
+/** Solo per i test. */
+export const resetSharedCache = (): void => memCaches.clear()
+
+// Snapshot dell'ultima scansione (una sola root), per l'avvio istantaneo.
+export const SNAPSHOT_VERSION = 1
+interface SnapshotFile extends ScanResult {
+  version: number
+  savedAt: number
+}
+
+export const saveSnapshot = (userDataDir: string, result: ScanResult): Promise<void> =>
+  writeJsonAtomic(join(userDataDir, 'snapshot.json'), {
+    version: SNAPSHOT_VERSION,
+    root: result.root,
+    tracks: result.tracks,
+    skipped: result.skipped,
+    savedAt: Date.now()
+  } satisfies SnapshotFile)
+
+export async function loadSnapshot(userDataDir: string, root: string): Promise<ScanResult | null> {
+  const f = await readJson<Partial<SnapshotFile>>(join(userDataDir, 'snapshot.json'), {})
+  if (f.version !== SNAPSHOT_VERSION || f.root !== root) return null
+  if (!Array.isArray(f.tracks) || !Array.isArray(f.skipped)) return null
+  return { root: f.root, tracks: f.tracks, skipped: f.skipped }
+}

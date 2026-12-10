@@ -6,6 +6,7 @@ const api = {
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:pick-folder'),
   getAppleMusicFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:get-apple-music-folder'),
   getLastFolder: (): Promise<string | null> => ipcRenderer.invoke('tm:get-last-folder'),
+  getCachedLibrary: (root: string): Promise<ScanResult | null> => ipcRenderer.invoke('tm:get-cached-library', root),
   scan: (root: string): Promise<ScanResult> => ipcRenderer.invoke('tm:scan', root),
   onScanProgress: (cb: (done: number, total: number) => void): (() => void) => {
     const listener = (_e: Electron.IpcRendererEvent, done: number, total: number): void => cb(done, total)
