@@ -1,10 +1,13 @@
-import type { ScanResult } from '@shared/types'
+import type { LibraryResult, Source } from '@shared/types'
+
+export type SourceInfo = Source & { available: boolean }
 
 export interface BootDeps {
-  getLastFolder(): Promise<string | null>
-  getCachedLibrary(root: string): Promise<ScanResult | null>
-  run(root: string): Promise<void>
-  onSnapshot(root: string, snapshot: ScanResult): void
+  getSources(): Promise<SourceInfo[]>
+  getCachedLibrary(): Promise<LibraryResult>
+  run(): Promise<void>
+  onSources(sources: SourceInfo[]): void
+  onSnapshot(snapshot: LibraryResult): void
   onBooted(): void
   onError(msg: string): void
 }
@@ -12,24 +15,25 @@ export interface BootDeps {
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /**
- * Esce dallo stato di avvio appena si sa la cartella (e l'eventuale snapshot in cache);
- * la scansione di aggiornamento prosegue in background.
+ * Avvio: sorgenti + snapshot in cache (la libreria compare subito), poi scansione completa in background.
+ * Senza sorgenti non si scansiona nulla.
  */
 export async function bootLibrary(deps: BootDeps): Promise<void> {
-  let last: string | null = null
+  let sources: SourceInfo[] = []
   try {
-    last = await deps.getLastFolder()
+    sources = await deps.getSources()
   } catch (e) {
     deps.onError(msg(e))
   }
-  if (last) {
+  deps.onSources(sources)
+  if (sources.length > 0) {
     try {
-      const snap = await deps.getCachedLibrary(last)
-      if (snap) deps.onSnapshot(last, snap)
+      const snap = await deps.getCachedLibrary()
+      if (snap.tracks.length > 0) deps.onSnapshot(snap)
     } catch {
       /* nessuno snapshot: si parte con la scansione */
     }
   }
   deps.onBooted()
-  if (last) void deps.run(last).catch((e) => deps.onError(msg(e)))
+  if (sources.some((s) => s.enabled)) void deps.run().catch((e) => deps.onError(msg(e)))
 }

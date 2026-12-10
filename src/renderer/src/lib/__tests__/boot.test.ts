@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ScanResult } from '@shared/types'
-import { bootLibrary, type BootDeps } from '../boot'
+import type { LibraryResult } from '@shared/types'
+import { bootLibrary, type BootDeps, type SourceInfo } from '../boot'
 
 const never = (): Promise<void> => new Promise(() => {})
-const snap: ScanResult = { root: '/music', tracks: [], skipped: [] }
+const src: SourceInfo = { id: 's1', path: '/music', label: 'Musica', enabled: true, kind: 'folder', available: true }
+const track = { id: 't', path: 't', title: 't', artist: '', bpm: 120, key: null, durationSec: null, genre: null, year: null, album: null, sourceId: 's1' }
+const snap: LibraryResult = { tracks: [track], skipped: [], sources: [] }
 
 const deps = (o: Partial<BootDeps> = {}): BootDeps => ({
-  getLastFolder: async () => '/music',
-  getCachedLibrary: async () => null,
+  getSources: async () => [src],
+  getCachedLibrary: async () => snap,
   run: never,
+  onSources: vi.fn(),
   onSnapshot: vi.fn(),
   onBooted: vi.fn(),
   onError: vi.fn(),
@@ -16,48 +19,50 @@ const deps = (o: Partial<BootDeps> = {}): BootDeps => ({
 })
 
 describe('bootLibrary', () => {
-  it('calls onBooted as soon as getLastFolder resolves, even if run never resolves', async () => {
-    const run = vi.fn(never)
-    const d = deps({ run })
-    await bootLibrary(d)
-    expect(d.onBooted).toHaveBeenCalledTimes(1)
-    expect(run).toHaveBeenCalledWith('/music')
-  })
-  it('uses the cached snapshot before run finishes (run never resolves)', async () => {
+  it('shows snapshot then boots then runs, even if run never resolves', async () => {
     const order: string[] = []
     const d = deps({
-      getCachedLibrary: async () => snap,
       onSnapshot: () => { order.push('snapshot') },
       onBooted: () => { order.push('booted') },
       run: () => { order.push('run'); return never() }
     })
     await bootLibrary(d)
     expect(order).toEqual(['snapshot', 'booted', 'run'])
-    expect(d.onSnapshot).toBeDefined()
   })
-  it('passes the snapshot and root to onSnapshot', async () => {
-    const d = deps({ getCachedLibrary: async () => snap })
+  it('reports sources', async () => {
+    const d = deps()
     await bootLibrary(d)
-    expect(d.onSnapshot).toHaveBeenCalledWith('/music', snap)
+    expect(d.onSources).toHaveBeenCalledWith([src])
+  })
+  it('skips an empty snapshot', async () => {
+    const d = deps({ getCachedLibrary: async () => ({ tracks: [], skipped: [], sources: [] }) })
+    await bootLibrary(d)
+    expect(d.onSnapshot).not.toHaveBeenCalled()
   })
   it('still runs when the cache lookup fails', async () => {
     const run = vi.fn(never)
     const d = deps({ getCachedLibrary: async () => { throw new Error('x') }, run })
     await bootLibrary(d)
-    expect(d.onSnapshot).not.toHaveBeenCalled()
     expect(run).toHaveBeenCalled()
+    expect(d.onBooted).toHaveBeenCalled()
   })
-  it('does not run or look up cache when there is no last folder', async () => {
+  it('no sources → booted, no cache lookup, no run', async () => {
     const run = vi.fn(never)
     const getCachedLibrary = vi.fn(async () => snap)
-    const d = deps({ getLastFolder: async () => null, run, getCachedLibrary })
+    const d = deps({ getSources: async () => [], run, getCachedLibrary })
     await bootLibrary(d)
     expect(d.onBooted).toHaveBeenCalledTimes(1)
     expect(run).not.toHaveBeenCalled()
     expect(getCachedLibrary).not.toHaveBeenCalled()
   })
-  it('getLastFolder error → onError + onBooted', async () => {
-    const d = deps({ getLastFolder: async () => { throw new Error('boom') } })
+  it('only disabled sources → no run', async () => {
+    const run = vi.fn(never)
+    const d = deps({ getSources: async () => [{ ...src, enabled: false }], run })
+    await bootLibrary(d)
+    expect(run).not.toHaveBeenCalled()
+  })
+  it('getSources error → onError + onBooted', async () => {
+    const d = deps({ getSources: async () => { throw new Error('boom') } })
     await bootLibrary(d)
     expect(d.onError).toHaveBeenCalledWith(expect.stringContaining('boom'))
     expect(d.onBooted).toHaveBeenCalledTimes(1)

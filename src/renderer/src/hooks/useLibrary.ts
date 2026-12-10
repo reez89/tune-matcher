@@ -1,79 +1,88 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { bootLibrary } from '../lib/boot'
-import type { ScanResult } from '@shared/types'
+import type { LibraryResult } from '@shared/types'
+import { bootLibrary, type SourceInfo } from '../lib/boot'
 
 export function useLibrary() {
-  const [appleMusicFolder, setAppleMusicFolder] = useState<string | null>(null)
-  const [folder, setFolder] = useState<string | null>(null)
-  const [scan, setScan] = useState<ScanResult | null>(null)
+  const [sources, setSources] = useState<SourceInfo[]>([])
+  const [scan, setScan] = useState<LibraryResult | null>(null)
   const [scanning, setScanning] = useState(false)
   const [booting, setBooting] = useState(true)
-  const [progress, setProgress] = useState({ done: 0, total: 0 })
+  const [progress, setProgress] = useState<{ done: number; total: number; label?: string }>({ done: 0, total: 0 })
   const [error, setError] = useState<string | null>(null)
   const started = useRef(false)
-
-  useEffect(() => window.api.onScanProgress((done, total) => setProgress({ done, total })), [])
-
   const runId = useRef(0)
-  const run = useCallback(async (root: string) => {
+
+  useEffect(() => window.api.onScanProgress((p) => setProgress({ done: p.done, total: p.total, label: p.label })), [])
+
+  const run = useCallback(async () => {
     const id = ++runId.current
-    setFolder(root)
     setScanning(true)
     setError(null)
     setProgress({ done: 0, total: 0 })
     try {
-      const res = await window.api.scan(root)
+      const res = await window.api.scanAll()
       if (id === runId.current) setScan(res)
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e)
-      // Una scansione superata da una più recente viene rifiutata: non è un errore.
       if (!m.includes('Scansione annullata') && id === runId.current) setError(m)
     } finally {
-      if (id === runId.current) setScanning(false)
+      if (id === runId.current) {
+        setScanning(false)
+        window.api.getSources().then(setSources).catch(() => {})
+      }
     }
   }, [])
-
-  // Cambio cartella: mostra subito lo snapshot della nuova root (se c'è), poi aggiorna.
-  const open = useCallback(
-    async (root: string) => {
-      const cached = await window.api.getCachedLibrary(root).catch(() => null)
-      setScan(cached)
-      await run(root)
-    },
-    [run]
-  )
 
   useEffect(() => {
     if (started.current) return
     started.current = true
-    void window.api.getAppleMusicFolder().then(setAppleMusicFolder).catch(() => setAppleMusicFolder(null))
     void bootLibrary({
-      getLastFolder: () => window.api.getLastFolder(),
-      getCachedLibrary: (root) => window.api.getCachedLibrary(root),
+      getSources: () => window.api.getSources(),
+      getCachedLibrary: () => window.api.getCachedLibrary(),
       run,
-      onSnapshot: (root, snap) => {
-        setFolder(root)
-        setScan(snap)
-      },
+      onSources: setSources,
+      onSnapshot: setScan,
       onBooted: () => setBooting(false),
       onError: setError
     })
   }, [run])
 
-  const chooseFolder = useCallback(async () => {
-    const picked = await window.api.pickFolder()
-    if (picked) await open(picked)
-  }, [open])
+  /** Dopo una modifica alle sorgenti: aggiorna subito dalla cache, poi scansiona. */
+  const afterChange = useCallback(async () => {
+    setSources(await window.api.getSources())
+    setScan(await window.api.getCachedLibrary())
+    await run()
+  }, [run])
 
-  const rescan = useCallback(async () => {
-    if (folder) await run(folder)
-  }, [folder, run])
+  const addSource = useCallback(async (): Promise<string | null> => {
+    const r = await window.api.addSource()
+    if (r.error) return r.error
+    if (r.source) await afterChange()
+    return null
+  }, [afterChange])
 
+  const removeSource = useCallback(async (id: string) => {
+    await window.api.removeSource(id)
+    await afterChange()
+  }, [afterChange])
+
+  const setSourceEnabled = useCallback(async (id: string, enabled: boolean) => {
+    await window.api.setSourceEnabled(id, enabled)
+    await afterChange()
+  }, [afterChange])
+
+  const rescan = useCallback(() => run(), [run])
+
+  const needsOnboarding =
+    sources.length === 0 || sources.every((s) => !s.enabled && s.kind === 'appleMusic')
+  const appleMusic = sources.find((s) => s.kind === 'appleMusic') ?? null
   const useAppleMusic = useCallback(async () => {
-    if (appleMusicFolder) await open(appleMusicFolder)
-  }, [appleMusicFolder, open])
-
+    if (appleMusic) await setSourceEnabled(appleMusic.id, true)
+  }, [appleMusic, setSourceEnabled])
   const refreshing = scanning && scan !== null
 
-  return { refreshing, appleMusicFolder, useAppleMusic, folder, scan, scanning, booting, progress, error, chooseFolder, rescan }
+  return {
+    sources, scan, scanning, refreshing, booting, progress, error, needsOnboarding,
+    appleMusic, useAppleMusic, addSource, removeSource, setSourceEnabled, rescan
+  }
 }

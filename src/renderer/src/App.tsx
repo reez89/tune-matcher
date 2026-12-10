@@ -7,6 +7,7 @@ import { Playlist } from './components/Playlist'
 import { ExportDialog } from './components/ExportDialog'
 import type { CamelotKey, MatchMode, Track } from '@shared/types'
 import { useLibrary } from './hooks/useLibrary'
+import { SourcesPopover } from './components/SourcesPopover'
 import { TopBar } from './components/TopBar'
 import { Onboarding } from './components/Onboarding'
 import { SkippedBanner } from './components/SkippedBanner'
@@ -121,15 +122,30 @@ export default function App(): JSX.Element {
   }
 
   if (lib.booting) return <div className="app boot"><div className="brand brand-lg">Tune Matcher<span className="accent">.</span></div></div>
-  if (!lib.folder) return <Onboarding onChoose={lib.chooseFolder} error={lib.error} onUseAppleMusic={lib.appleMusicFolder ? lib.useAppleMusic : null} />
+  if (lib.needsOnboarding)
+    return (
+      <Onboarding
+        onChoose={() => void lib.addSource()}
+        error={lib.error}
+        onUseAppleMusic={lib.appleMusic ? lib.useAppleMusic : null}
+      />
+    )
 
   return (
     <PlayerContext.Provider value={player}>
     <div className="app">
       <TopBar
-        folder={lib.folder}
-        appleMusicFolder={lib.appleMusicFolder}
-        onUseAppleMusic={lib.useAppleMusic}
+        sourcesControl={
+          <SourcesPopover
+            sources={lib.sources}
+            status={lib.scan?.sources ?? []}
+            scanning={lib.scanning}
+            onAdd={lib.addSource}
+            onRemove={(id) => void lib.removeSource(id)}
+            onToggle={(id, en) => void lib.setSourceEnabled(id, en)}
+            onRescan={() => void lib.rescan()}
+          />
+        }
         scanning={lib.scanning}
         refreshing={lib.refreshing}
         progress={lib.progress}
@@ -139,7 +155,6 @@ export default function App(): JSX.Element {
         onTolerance={setTolerance}
         energyBoost={energyBoost}
         onEnergyBoost={setEnergyBoost}
-        onChooseFolder={lib.chooseFolder}
         onRescan={lib.rescan}
       />
       {lib.error && <div className="banner error">{lib.error}</div>}

@@ -1,23 +1,18 @@
 interface Props {
-  folder: string
-  appleMusicFolder: string | null
-  onUseAppleMusic: () => void
+  sourcesControl: React.ReactNode
   scanning: boolean
   refreshing?: boolean
-  progress: { done: number; total: number }
+  progress: { done: number; total: number; label?: string }
   search: string
   onSearch: (v: string) => void
   tolerance: number
   onTolerance: (v: number) => void
   energyBoost: boolean
   onEnergyBoost: (v: boolean) => void
-  onChooseFolder: () => void
   onRescan: () => void
 }
 
 export function TopBar(p: Props): JSX.Element {
-  const isMusic = !!p.appleMusicFolder && p.folder === p.appleMusicFolder
-  const base = isMusic ? 'Libreria Musica' : p.folder.split(/[\\/]/).filter(Boolean).pop() ?? p.folder
   const pct = p.progress.total > 0 ? (p.progress.done / p.progress.total) * 100 : 0
   return (
     <header className="topbar">
@@ -25,30 +20,14 @@ export function TopBar(p: Props): JSX.Element {
         <div className="brand">
           Tune Matcher<span className="accent">.</span>
         </div>
-        <button className="btn btn-ghost" onClick={p.onChooseFolder} title={p.folder}>
-          📁 {base}
-        </button>
-        {p.appleMusicFolder && (
-          <button
-            className={`btn btn-music${isMusic ? ' active' : ''}`}
-            onClick={p.onUseAppleMusic}
-            title={p.appleMusicFolder}
-            aria-pressed={isMusic}
-            disabled={p.scanning}
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden>
-              <path d="M9 3v11.3A3.5 3.5 0 1 0 11 17.5V8h8V3H9z" />
-            </svg>
-            Libreria Musica
-          </button>
-        )}
+        {p.sourcesControl}
         <button className="btn" onClick={p.onRescan} disabled={p.scanning}>
           Riscansiona
         </button>
         {p.scanning && p.refreshing && (
           <span className="muted refresh-note">
             <span className="spinner" aria-hidden />
-            Aggiornamento libreria…{p.progress.total > 0 ? ` ${p.progress.done}/${p.progress.total}` : ''}
+            Aggiornamento{p.progress.label ? ` ${p.progress.label}` : ' libreria'}{p.progress.total > 0 ? ` ${p.progress.done}/${p.progress.total}` : ''}
           </span>
         )}
         {p.scanning && !p.refreshing && (
