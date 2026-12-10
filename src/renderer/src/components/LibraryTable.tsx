@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { CamelotKey, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
+import { PlayButton } from './PlayButton'
 import { formatBpm, type SortBy, type SortDir } from '../lib/library'
 
 interface Props {
@@ -60,6 +61,7 @@ export function LibraryTable(p: Props): JSX.Element {
       )}
       <div className="lib-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown}>
         <div className="lib-head">
+          <span className="c-play" />
           {COLS.map((c) => (
             <button key={c.by} className={`${c.cls} lib-th`} onClick={() => p.onSort(c.by)}>
               {c.label}
@@ -81,6 +83,7 @@ export function LibraryTable(p: Props): JSX.Element {
                   onClick={() => p.onSelect(t.id)}
                   onDoubleClick={() => p.onAdd(t.id)}
                 >
+                  <span className="c-play cell"><PlayButton id={t.id} /></span>
                   <span className="c-title cell">{t.title || '—'}</span>
                   <span className="c-artist cell muted">{t.artist || '—'}</span>
                   <span className="c-bpm cell">{formatBpm(t.bpm)}</span>

@@ -3,6 +3,7 @@ import { useDroppable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import type { Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
+import { PlayButton } from './PlayButton'
 import { formatBpm } from '../lib/library'
 import { formatTotal, totalDuration, transitionCompatible } from '../lib/playlist'
 
@@ -33,6 +34,7 @@ function Row({ track, index, prev, onRemove }: { track: Track; index: number; pr
       )}
       <span className="pl-handle" {...attributes} {...listeners} aria-label="Trascina">⋮⋮</span>
       <span className="pl-num muted">{index + 1}</span>
+      <PlayButton id={track.id} />
       <span className="match-names">
         <span className="match-title">{track.title || '—'}</span>
         <span className="match-artist muted">{track.artist || '—'}</span>

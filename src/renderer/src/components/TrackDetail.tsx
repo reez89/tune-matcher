@@ -1,5 +1,6 @@
 import type { Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
+import { PlayButton } from './PlayButton'
 import { formatBpm } from '../lib/library'
 
 export function formatDuration(sec: number | null): string {
@@ -12,7 +13,10 @@ export function TrackDetail({ track }: { track: Track | null }): JSX.Element {
   if (!track) return <div className="detail detail-empty">Seleziona un brano dalla libreria</div>
   return (
     <div className="detail">
-      <div className="detail-title" title={track.title}>{track.title || '—'}</div>
+      <div className="detail-titlerow">
+        <PlayButton id={track.id} size="lg" />
+        <div className="detail-title" title={track.title}>{track.title || '—'}</div>
+      </div>
       <div className="muted detail-artist" title={track.artist}>{track.artist || '—'}</div>
       <div className="detail-meta">
         <KeyChip keyName={track.key} size="lg" />

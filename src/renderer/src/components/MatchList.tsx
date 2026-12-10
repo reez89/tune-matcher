@@ -1,6 +1,7 @@
 import { useDraggable } from '@dnd-kit/core'
 import type { Match, MatchMode, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
+import { PlayButton } from './PlayButton'
 import { formatBpm } from '../lib/library'
 
 const REL: Record<Match['relation'], string> = {
@@ -32,6 +33,7 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
       style={{ opacity: isDragging ? 0.4 : 1 }}
       onClick={() => onSelect(m.track.id)}
     >
+      <PlayButton id={m.track.id} />
       <span className="stars" aria-label={`${m.stars} stelle`}>
         {[1, 2, 3].map((i) => (
           <span key={i} style={{ color: i <= m.stars ? 'var(--accent)' : 'var(--border)' }}>★</span>

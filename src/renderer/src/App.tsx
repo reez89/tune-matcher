@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { PlayerContext, usePlayer } from './hooks/usePlayer'
+import { PlayerBar } from './components/PlayerBar'
 import { usePlaylist } from './hooks/usePlaylist'
 import { Playlist } from './components/Playlist'
 import { ExportDialog } from './components/ExportDialog'
@@ -18,6 +20,7 @@ import { filterTracks, sortTracks, type SortBy, type SortDir } from './lib/libra
 export default function App(): JSX.Element {
   const lib = useLibrary()
   const pl = usePlaylist()
+  const player = usePlayer()
   const [exporting, setExporting] = useState(false)
   const [dragging, setDragging] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
@@ -64,6 +67,28 @@ export default function App(): JSX.Element {
   // Gli id non più presenti dopo una riscansione vengono ignorati.
   const plTracks = useMemo(() => pl.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t), [pl.ids, byId])
 
+  const sel = selected
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      if (e.key === ' ') {
+        if (el && el.tagName === 'BUTTON') return
+        e.preventDefault()
+        if (player.currentId) player.toggle(player.currentId)
+        else if (sel) player.toggle(sel.id)
+      } else if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault()
+        player.skip(e.key === 'ArrowLeft' ? -10 : 10)
+      } else if (e.key.toLowerCase() === 'p' && !e.shiftKey && sel) {
+        if (player.currentId !== sel.id || !player.playing) player.toggle(sel.id)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [player, sel])
+
   const onDragEnd = (e: DragEndEvent): void => {
     setDragging(null)
     const active = String(e.active.id)
@@ -90,6 +115,7 @@ export default function App(): JSX.Element {
   if (!lib.folder) return <Onboarding onChoose={lib.chooseFolder} error={lib.error} />
 
   return (
+    <PlayerContext.Provider value={player}>
     <div className="app">
       <TopBar
         folder={lib.folder}
@@ -169,9 +195,11 @@ export default function App(): JSX.Element {
         ) : null}
       </DragOverlay>
       </DndContext>
+      <PlayerBar track={player.currentId ? byId.get(player.currentId) ?? null : null} />
       {exporting && (
         <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} onClose={() => setExporting(false)} />
       )}
     </div>
+    </PlayerContext.Provider>
   )
 }
