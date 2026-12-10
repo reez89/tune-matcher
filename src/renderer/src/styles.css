@@ -267,3 +267,5 @@ body {
 .sp-row.unavailable .sp-label { color: var(--muted); }
 .sp-count { min-width: 36px; text-align: right; font-size: 12px; }
 .sp-row input { accent-color: var(--accent); }
+
+.src-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; flex: none; }

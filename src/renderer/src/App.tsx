@@ -7,6 +7,7 @@ import { Playlist } from './components/Playlist'
 import { ExportDialog } from './components/ExportDialog'
 import type { CamelotKey, MatchMode, Track } from '@shared/types'
 import { useLibrary } from './hooks/useLibrary'
+import { SourceLabelsContext } from './components/SourceDot'
 import { SourcesPopover } from './components/SourcesPopover'
 import { TopBar } from './components/TopBar'
 import { Onboarding } from './components/Onboarding'
@@ -51,6 +52,7 @@ export default function App(): JSX.Element {
   const [sortBy, setSortBy] = useState<SortBy | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const sourceLabels = useMemo(() => new Map(lib.sources.map((s) => [s.id, s.label])), [lib.sources])
   const tracks = lib.scan?.tracks
   const rows = useMemo(() => {
     const f = filterTracks(tracks ?? [], search, keyFilter)
@@ -133,6 +135,7 @@ export default function App(): JSX.Element {
 
   return (
     <PlayerContext.Provider value={player}>
+    <SourceLabelsContext.Provider value={sourceLabels}>
     <div className="app">
       <TopBar
         sourcesControl={
@@ -228,6 +231,7 @@ export default function App(): JSX.Element {
         <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} onClose={() => setExporting(false)} />
       )}
     </div>
+    </SourceLabelsContext.Provider>
     </PlayerContext.Provider>
   )
 }

@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { CamelotKey, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
+import { SourceDot } from './SourceDot'
 import { formatBpm, type SortBy, type SortDir } from '../lib/library'
 
 interface Props {
@@ -95,7 +96,7 @@ export function LibraryTable(p: Props): JSX.Element {
                   onDoubleClick={() => p.onAdd(t.id)}
                 >
                   <span className="c-play cell"><PlayButton id={t.id} /></span>
-                  <span className="c-title cell">{t.title || '—'}</span>
+                  <span className="c-title cell"><SourceDot id={t.sourceId} />{t.title || '—'}</span>
                   <span className="c-artist cell muted">{t.artist || '—'}</span>
                   <span className="c-bpm cell">{formatBpm(t.bpm)}</span>
                   <span className="c-key cell">

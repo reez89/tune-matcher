@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Match } from '@shared/types'
+import { useSourceLabels } from './SourceDot'
 import { activeFilterCount, emptyFilters, facetOptions, type FacetOption, type MatchFilters } from '../lib/matchFilters'
 
 function Facet({
@@ -43,6 +44,7 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
   const popRef = useRef<HTMLDivElement>(null)
   const opts = useMemo(() => facetOptions(matches), [matches])
   const count = activeFilterCount(filters)
+  const labels = useSourceLabels()
 
   const close = (): void => {
     setOpen(false)
@@ -88,6 +90,27 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
         <div className="fp-pop" ref={popRef} role="dialog" aria-label="Filtri compatibili">
           <Facet title="Artista" options={opts.artists} selected={filters.artists} onToggle={(v) => toggle('artists', v)} />
           <Facet title="Genere" options={opts.genres} selected={filters.genres} onToggle={(v) => toggle('genres', v)} />
+          {labels.size > 1 && opts.sources.length > 0 && (
+            <section className="fp-section">
+              <div className="fp-title">Sorgente</div>
+              {opts.sources.map((o) => (
+                <label key={o.value} className="fp-opt">
+                  <input
+                    type="checkbox"
+                    checked={filters.sources.includes(o.value)}
+                    onChange={() =>
+                      onChange({
+                        ...filters,
+                        sources: filters.sources.includes(o.value) ? filters.sources.filter((x) => x !== o.value) : [...filters.sources, o.value]
+                      })
+                    }
+                  />
+                  <span className="fp-opt-name">{labels.get(o.value) ?? o.value}</span>
+                  <span className="muted">{o.count}</span>
+                </label>
+              ))}
+            </section>
+          )}
           <section className="fp-section">
             <div className="fp-title">Anno</div>
             <div className="fp-years">

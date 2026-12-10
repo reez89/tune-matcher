@@ -3,7 +3,7 @@ import type { Match } from '@shared/types'
 import { activeFilterCount, applyMatchFilters, emptyFilters, facetOptions, yearLabel } from '../matchFilters'
 
 const m = (id: string, artist: string, genre: string | null, year: number | null, stars: 1 | 2 | 3 = 3): Match => ({
-  track: { id, path: id, title: id, artist, bpm: 120, key: '8A', durationSec: null, genre, year, album: null, sourceId: 's' },
+  track: { id, path: id, title: id, artist, bpm: 120, key: '8A', durationSec: null, genre, year, album: null, sourceId: id < 'c' ? 's1' : 's2' },
   stars, relation: 'same', factor: 1, stretchPct: 0
 })
 const list = [
@@ -35,11 +35,16 @@ describe('matchFilters', () => {
     expect(ids(applyMatchFilters(list, { ...emptyFilters, yearTo: 2013 }))).toEqual(['a', 'b'])
     expect(ids(applyMatchFilters(list, { ...emptyFilters, yearFrom: 2002, yearTo: 2015 }))).toEqual(['b'])
   })
+  it('filters by source id', () => {
+    expect(ids(applyMatchFilters(list, { ...emptyFilters, sources: ['s2'] }))).toEqual(['c', 'd'])
+    expect(activeFilterCount({ ...emptyFilters, sources: ['s1', 's2'] })).toBe(2)
+    expect(facetOptions(list).sources).toEqual([{ value: 's1', count: 2 }, { value: 's2', count: 2 }])
+  })
   it('only top stars', () => {
     expect(ids(applyMatchFilters(list, { ...emptyFilters, onlyTopStars: true }))).toEqual(['a', 'c'])
   })
   it('activeFilterCount counts year range once', () => {
-    expect(activeFilterCount({ artists: ['x', 'y'], genres: ['g'], yearFrom: 1, yearTo: 2, onlyTopStars: true })).toBe(5)
+    expect(activeFilterCount({ artists: ['x', 'y'], genres: ['g'], sources: [], yearFrom: 1, yearTo: 2, onlyTopStars: true })).toBe(5)
   })
   it('facetOptions sorted by count then name', () => {
     const f = facetOptions(list)

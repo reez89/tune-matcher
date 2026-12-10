@@ -5,6 +5,7 @@ import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
 import { filterMatches } from '../lib/matches'
 import { FilterPopover } from './FilterPopover'
+import { SourceDot, useSourceLabels } from './SourceDot'
 import { activeFilterCount, applyMatchFilters, emptyFilters, yearLabel, type MatchFilters } from '../lib/matchFilters'
 import { formatBpm } from '../lib/library'
 
@@ -44,7 +45,7 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
         ))}
       </span>
       <span className="match-names">
-        <span className="match-title" title={m.track.title}>{m.track.title || '—'}</span>
+        <span className="match-title" title={m.track.title}><SourceDot id={m.track.sourceId} />{m.track.title || '—'}</span>
         <span className="match-artist muted" title={m.track.artist}>
           {m.track.artist || '—'}
           <span className="match-rel"> · {REL[m.relation]}{m.track.genre ? ` · ${m.track.genre}` : ''}</span>
@@ -85,12 +86,14 @@ interface Props {
 }
 
 export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+  const labels = useSourceLabels()
   const filtered = useMemo(() => applyMatchFilters(matches, filters), [matches, filters])
   const shown = useMemo(() => filterMatches(filtered, query), [filtered, query])
   const narrowed = query.trim() !== '' || activeFilterCount(filters) > 0
   const chips: { id: string; label: string; remove: () => void }[] = [
     ...filters.artists.map((a) => ({ id: `a:${a}`, label: a, remove: () => onFilters({ ...filters, artists: filters.artists.filter((x) => x !== a) }) })),
     ...filters.genres.map((g) => ({ id: `g:${g}`, label: g, remove: () => onFilters({ ...filters, genres: filters.genres.filter((x) => x !== g) }) })),
+    ...filters.sources.map((s) => ({ id: `s:${s}`, label: labels.get(s) ?? s, remove: () => onFilters({ ...filters, sources: filters.sources.filter((x) => x !== s) }) })),
     ...(yearLabel(filters) ? [{ id: 'y', label: yearLabel(filters)!, remove: () => onFilters({ ...filters, yearFrom: null, yearTo: null }) }] : []),
     ...(filters.onlyTopStars ? [{ id: 's', label: '★★★', remove: () => onFilters({ ...filters, onlyTopStars: false }) }] : [])
   ]
