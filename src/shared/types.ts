@@ -1,10 +1,21 @@
 export type CamelotKey = `${number}${'A'|'B'}`; // "1A".."12B"
-export interface Track { id: string /*abs path*/; path: string; title: string; artist: string; bpm: number|null; key: CamelotKey|null; durationSec: number|null; genre: string|null; year: number|null; album: string|null; }
+export interface Track { id: string /*abs path*/; path: string; title: string; artist: string; bpm: number|null; key: CamelotKey|null; durationSec: number|null; genre: string|null; year: number|null; album: string|null; sourceId: string; }
 export interface Match { track: Track; stars: 1|2|3; relation: 'same'|'relative'|'adjacent'|'boost'; factor: 0.5|1|2; stretchPct: number; }
-export interface ScanResult { root: string; tracks: Track[]; skipped: { path: string; reason: string }[]; }
+export interface ScanResult { root: string; tracks: Track[]; skipped: { path: string; reason: string; sourceId: string }[]; }
 export interface ExportResult { status: 'ok'|'conflict'|'error'; crates: string[]; m3u?: string; message?: string; }
 
 /** 'acappella': il selezionato è la strumentale, la lista contiene acappella.
  *  'instrumental': il selezionato è l'acappella, la lista contiene strumentali. */
 export type MatchMode = 'acappella' | 'instrumental'
 export interface FindMatchesOptions { tolerance: number; energyBoost: boolean; mode?: MatchMode }
+
+/** Una sorgente della libreria: cartella Musica di macOS, disco esterno o altra cartella. */
+export interface Source { id: string; path: string; label: string; enabled: boolean; kind: 'appleMusic'|'folder'; }
+export interface SourceStatus { id: string; available: boolean; trackCount: number; skippedCount: number; }
+/** Unione delle sorgenti attive (abilitate e disponibili). */
+export interface LibraryResult {
+  tracks: Track[];
+  skipped: { path: string; reason: string; sourceId: string }[];
+  sources: SourceStatus[];
+}
+export interface ScanProgress { sourceId: string; done: number; total: number; }

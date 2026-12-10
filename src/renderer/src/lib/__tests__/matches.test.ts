@@ -3,7 +3,7 @@ import type { Match } from '@shared/types'
 import { filterMatches } from '../matches'
 
 const m = (title: string, artist: string): Match => ({
-  track: { id: title, path: title, title, artist, bpm: 120, key: '8A', durationSec: null, genre: null, year: null, album: null },
+  track: { id: title, path: title, title, artist, bpm: 120, key: '8A', durationSec: null, genre: null, year: null, album: null, sourceId: 's' },
   stars: 3, relation: 'same', factor: 1, stretchPct: 0
 })
 const list = [m('One More Time', 'Daft Punk'), m('Così', 'Élodie'), m('Get Lucky', 'Daft Punk')]

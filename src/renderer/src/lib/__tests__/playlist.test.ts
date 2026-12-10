@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Track } from '@shared/types'
 import { addId, defaultName, formatTotal, moveId, removeId, transitionCompatible } from '../playlist'
 
-const t = (bpm: number | null, key: Track['key']): Track => ({ id: 'x', path: 'x', title: '', artist: '', bpm, key, durationSec: null, genre: null, year: null, album: null })
+const t = (bpm: number | null, key: Track['key']): Track => ({ id: 'x', path: 'x', title: '', artist: '', bpm, key, durationSec: null, genre: null, year: null, album: null, sourceId: 's' })
 
 describe('playlist', () => {
   it('add without duplicates', () => {

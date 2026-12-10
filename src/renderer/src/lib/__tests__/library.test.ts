@@ -3,7 +3,7 @@ import type { Track } from '@shared/types'
 import { filterTracks, formatBpm, sortTracks } from '../library'
 
 const t = (id: string, title: string, artist: string, bpm: number | null, key: Track['key']): Track => ({
-  id, path: id, title, artist, bpm, key, durationSec: null, genre: null, year: null, album: null
+  id, path: id, title, artist, bpm, key, durationSec: null, genre: null, year: null, album: null, sourceId: 's'
 })
 const lib = [
   t('a', 'Così', 'Élodie Rossi', 128, '8A'),

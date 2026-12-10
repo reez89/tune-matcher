@@ -57,7 +57,7 @@ describe('scanFolder', () => {
   it('falls back to filename and null key/bpm for untagged files', async () => {
     writeFileSync(join(dir, 'Plain Name.mp3'), mp3Frames())
     const res = await scanFolder(dir)
-    expect(res.tracks[0]).toMatchObject({ title: 'Plain Name', artist: '', bpm: null, key: null, genre: null, year: null, album: null })
+    expect(res.tracks[0]).toMatchObject({ title: 'Plain Name', artist: '', bpm: null, key: null, genre: null, year: null, album: null, sourceId: '' })
   })
 
   it('uses the cache: second scan does not call the parser', async () => {
@@ -174,7 +174,7 @@ describe('m4p / m4a', () => {
     writeFileSync(join(dir, 'bought.m4p'), 'x')
     const res = await scanFolder(dir)
     expect(res.tracks).toHaveLength(0)
-    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: expect.stringContaining('protetto da DRM') }])
+    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: expect.stringContaining('protetto da DRM'), sourceId: '' }])
   })
   it('keyFromNative finds Serato initialkey case-insensitively', () => {
     expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:INITIALKEY', value: ' 8A ' }] })).toBe('8A')

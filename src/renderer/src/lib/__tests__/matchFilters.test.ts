@@ -3,7 +3,7 @@ import type { Match } from '@shared/types'
 import { activeFilterCount, applyMatchFilters, emptyFilters, facetOptions, yearLabel } from '../matchFilters'
 
 const m = (id: string, artist: string, genre: string | null, year: number | null, stars: 1 | 2 | 3 = 3): Match => ({
-  track: { id, path: id, title: id, artist, bpm: 120, key: '8A', durationSec: null, genre, year, album: null },
+  track: { id, path: id, title: id, artist, bpm: 120, key: '8A', durationSec: null, genre, year, album: null, sourceId: 's' },
   stars, relation: 'same', factor: 1, stretchPct: 0
 })
 const list = [

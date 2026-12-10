@@ -27,6 +27,8 @@ export interface ScanOptions {
   parser?: TagParser
   /** Annulla la scansione (la cache già riempita viene comunque salvata). */
   signal?: AbortSignal
+  /** Sorgente a cui appartengono i brani letti. */
+  sourceId?: string
   /** Salvataggio progressivo della cache (deve essere atomico). Chiamato anche a fine scansione/interruzione. */
   persist?: (cache: ScanCache) => Promise<void>
   persistEveryMs?: number
@@ -93,7 +95,7 @@ export const defaultParser: TagParser = async (path) => {
 async function walk(
   dir: string,
   files: string[],
-  skipped: ScanResult['skipped'],
+  skipped: { path: string; reason: string }[],
   signal?: AbortSignal
 ): Promise<void> {
   signal?.throwIfAborted()
@@ -118,7 +120,7 @@ function plausibleYear(n: number | undefined): number | null {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null
 }
 
-function toTrack(path: string, raw: RawTags): Track {
+function toTrack(path: string, raw: RawTags, sourceId: string): Track {
   const bpm = typeof raw.bpm === 'number' && raw.bpm > 0 ? Math.round(raw.bpm * 10) / 10 : null
   return {
     id: path,
@@ -130,7 +132,8 @@ function toTrack(path: string, raw: RawTags): Track {
     durationSec: typeof raw.durationSec === 'number' ? Math.round(raw.durationSec) : null,
     genre: raw.genres?.[0]?.trim() || null,
     year: plausibleYear(raw.year) ?? plausibleYear(Number(/^\d{4}/.exec(raw.date ?? '')?.[0])),
-    album: raw.album?.trim() || null
+    album: raw.album?.trim() || null,
+    sourceId
   }
 }
 
@@ -141,6 +144,7 @@ export async function scanFolder(
 ): Promise<ScanResult> {
   const parser = options.parser ?? defaultParser
   const { cache, signal, persist } = options
+  const sourceId = options.sourceId ?? ''
   const everyMs = options.persistEveryMs ?? 10_000
   const everyNew = options.persistEveryNew ?? 500
 
@@ -160,7 +164,7 @@ export async function scanFolder(
 
   try {
     const files: string[] = []
-    const skipped: ScanResult['skipped'] = []
+    const skipped: { path: string; reason: string }[] = []
     await walk(root, files, skipped, signal)
     files.sort()
 
@@ -188,9 +192,9 @@ export async function scanFolder(
           const st = await fs.stat(path)
           const hit = cache?.[path]
           if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
-            results[i] = hit.track
+            results[i] = { ...hit.track, sourceId }
           } else {
-            const track = toTrack(path, await parser(path))
+            const track = toTrack(path, await parser(path), sourceId)
             results[i] = track
             if (cache) {
               cache[path] = { mtimeMs: st.mtimeMs, size: st.size, track }
@@ -208,7 +212,11 @@ export async function scanFolder(
     }
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker))
 
-    return { root, tracks: results.filter((t): t is Track => t !== null), skipped }
+    return {
+      root,
+      tracks: results.filter((t): t is Track => t !== null),
+      skipped: skipped.map((x) => ({ ...x, sourceId }))
+    }
   } finally {
     await flush() // anche su errore/abort: le voci già lette restano su disco
   }

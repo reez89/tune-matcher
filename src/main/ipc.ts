@@ -1,7 +1,7 @@
 import { app, dialog, ipcMain, BrowserWindow } from 'electron'
 import type { ExportResult, ScanResult, Track } from '@shared/types'
 import { scanFolder } from './scanner'
-import { saveCache, getSharedCache, loadSettings, saveSettings, saveSnapshot, loadSnapshot } from './store'
+import { saveCache, getSharedCache, loadSettings, saveSettings, saveSourceSnapshot, loadSourceSnapshot, sourceIdFor } from './store'
 import { homedir } from 'os'
 import { detectAppleMusicFolder } from './appleMusic'
 import { exportPlaylist, isSeratoRunning } from './serato'
@@ -72,8 +72,8 @@ export function registerIpc(trusted: TrustedOrigins): void {
   ipcMain.handle(CHANNELS.getCachedLibrary, guard(async (_e, rootArg: unknown) => {
     const root = await assertRootDir(rootArg)
     if (!approvedRoots.has(root)) throw new Error('Cartella non selezionata dall’utente')
-    const snap = await loadSnapshot(userData, root)
-    if (!snap) return null
+    const snap = await loadSourceSnapshot(userData, sourceIdFor(root))
+    if (!snap || snap.root !== root) return null
     const result = filterToRoot(snap, root)
     if (!lastScan || lastScan.root !== root) lastScan = result // export e tm-audio funzionano subito
     return result
@@ -97,10 +97,10 @@ export function registerIpc(trusted: TrustedOrigins): void {
         (done, total) => {
           if (!sender.isDestroyed()) sender.send(CHANNELS.scanProgress, done, total)
         },
-        { cache, signal: controller.signal, persist: (c) => saveCache(userData, c) }
+        { cache, signal: controller.signal, persist: (c) => saveCache(userData, c), sourceId: sourceIdFor(root) }
       )
       lastScan = result
-      await saveSnapshot(userData, result)
+      await saveSourceSnapshot(userData, sourceIdFor(root), result)
       await saveSettings(userData, { ...(await loadSettings(userData)), lastFolder: root })
       return result
     })()
