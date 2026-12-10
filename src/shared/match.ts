@@ -1,19 +1,25 @@
-import { bpmFit } from './bpm'
+import { bpmFit, bpmFitStretchSelected } from './bpm'
 import { keyRelation } from './camelot'
-import type { Match, Track } from './types'
+import type { FindMatchesOptions, Match, Track } from './types'
 
 export function findMatches(
   selected: Track,
   library: Track[],
-  opts: { tolerance: number; energyBoost: boolean }
+  opts: FindMatchesOptions
 ): Match[] {
   if (selected.bpm == null || selected.key == null) return []
+  const instrumental = opts.mode === 'instrumental'
   const out: Match[] = []
   for (const track of library) {
     if (track.id === selected.id || track.bpm == null || track.key == null) continue
-    const rel = keyRelation(selected.key, track.key, opts.energyBoost)
+    // Energy boost: in 'acappella' l'altro è +2/+7 sul selezionato; in 'instrumental' il selezionato è +2/+7 sull'altro.
+    const rel = instrumental
+      ? keyRelation(track.key, selected.key, opts.energyBoost)
+      : keyRelation(selected.key, track.key, opts.energyBoost)
     if (!rel) continue
-    const fit = bpmFit(selected.bpm, track.bpm, opts.tolerance)
+    const fit = instrumental
+      ? bpmFitStretchSelected(selected.bpm, track.bpm, opts.tolerance)
+      : bpmFit(selected.bpm, track.bpm, opts.tolerance)
     if (!fit) continue
     out.push({ track, stars: rel.stars, relation: rel.relation, factor: fit.factor, stretchPct: fit.stretchPct })
   }
