@@ -1,3 +1,4 @@
+import { useDraggable } from '@dnd-kit/core'
 import type { Match, Track } from '@shared/types'
 import { KeyChip } from './KeyChip'
 import { formatBpm } from '../lib/library'
@@ -19,6 +20,49 @@ export function formatStretch(pct: number): string {
   return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`
 }
 
+
+function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => void; onAdd: (id: string) => void }): JSX.Element {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `match:${m.track.id}` })
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className="match-row"
+      style={{ opacity: isDragging ? 0.4 : 1 }}
+      onClick={() => onSelect(m.track.id)}
+    >
+      <span className="stars" aria-label={`${m.stars} stelle`}>
+        {[1, 2, 3].map((i) => (
+          <span key={i} style={{ color: i <= m.stars ? 'var(--accent)' : 'var(--border)' }}>★</span>
+        ))}
+      </span>
+      <span className="match-names">
+        <span className="match-title">{m.track.title || '—'}</span>
+        <span className="match-artist muted">{m.track.artist || '—'}</span>
+      </span>
+      <KeyChip keyName={m.track.key} />
+      <span className="match-bpm">{formatBpm(m.track.bpm)}</span>
+      <span className="match-stretch" style={{ color: stretchColor(m.stretchPct) }}>
+        {formatStretch(m.stretchPct)}
+        {m.factor !== 1 && <span className="factor">{m.factor === 2 ? '×2' : '×½'}</span>}
+      </span>
+      <span className="match-rel muted">{REL[m.relation]}</span>
+      <button
+        className="add-btn"
+        title="Aggiungi alla playlist"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          onAdd(m.track.id)
+        }}
+      >
+        +
+      </button>
+    </div>
+  )
+}
+
 interface Props {
   selected: Track | null
   matches: Match[]
@@ -36,34 +80,7 @@ export function MatchList({ selected, matches, onSelect, onAdd }: Props): JSX.El
       <p className="matches-help">Strumentale di «{selected.title}» + acappella del brano in lista</p>
       {matches.length === 0 && <div className="matches-msg">Nessun brano compatibile con la tolleranza attuale.</div>}
       {matches.map((m) => (
-        <div key={m.track.id} className="match-row" onClick={() => onSelect(m.track.id)}>
-          <span className="stars" aria-label={`${m.stars} stelle`}>
-            {[1, 2, 3].map((i) => (
-              <span key={i} style={{ color: i <= m.stars ? 'var(--accent)' : 'var(--border)' }}>★</span>
-            ))}
-          </span>
-          <span className="match-names">
-            <span className="match-title">{m.track.title || '—'}</span>
-            <span className="match-artist muted">{m.track.artist || '—'}</span>
-          </span>
-          <KeyChip keyName={m.track.key} />
-          <span className="match-bpm">{formatBpm(m.track.bpm)}</span>
-          <span className="match-stretch" style={{ color: stretchColor(m.stretchPct) }}>
-            {formatStretch(m.stretchPct)}
-            {m.factor !== 1 && <span className="factor">{m.factor === 2 ? '×2' : '×½'}</span>}
-          </span>
-          <span className="match-rel muted">{REL[m.relation]}</span>
-          <button
-            className="add-btn"
-            title="Aggiungi alla playlist"
-            onClick={(e) => {
-              e.stopPropagation()
-              onAdd(m.track.id)
-            }}
-          >
-            +
-          </button>
-        </div>
+        <MatchRow key={m.track.id} m={m} onSelect={onSelect} onAdd={onAdd} />
       ))}
     </div>
   )

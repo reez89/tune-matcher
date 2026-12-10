@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CamelotKey } from '@shared/types'
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { usePlaylist } from './hooks/usePlaylist'
+import { Playlist } from './components/Playlist'
+import { ExportDialog } from './components/ExportDialog'
+import type { CamelotKey, Track } from '@shared/types'
 import { useLibrary } from './hooks/useLibrary'
 import { TopBar } from './components/TopBar'
 import { Onboarding } from './components/Onboarding'
@@ -13,6 +17,10 @@ import { filterTracks, sortTracks, type SortBy, type SortDir } from './lib/libra
 
 export default function App(): JSX.Element {
   const lib = useLibrary()
+  const pl = usePlaylist()
+  const [exporting, setExporting] = useState(false)
+  const [dragging, setDragging] = useState<string | null>(null)
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   const [search, setSearch] = useState('')
   const [tolerance, setTolerance] = useState(0.06)
   const [energyBoost, setEnergyBoost] = useState(false)
@@ -37,6 +45,24 @@ export default function App(): JSX.Element {
     () => (selected && tracks ? findMatches(selected, tracks, { tolerance, energyBoost }) : []),
     [selected, tracks, tolerance, energyBoost]
   )
+
+  const byId = useMemo(() => new Map((tracks ?? []).map((t) => [t.id, t])), [tracks])
+  // Gli id non più presenti dopo una riscansione vengono ignorati.
+  const plTracks = useMemo(() => pl.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t), [pl.ids, byId])
+
+  const onDragEnd = (e: DragEndEvent): void => {
+    setDragging(null)
+    const active = String(e.active.id)
+    const over = e.over ? String(e.over.id) : null
+    if (!over) return
+    if (active.startsWith('match:')) {
+      pl.add(active.slice(6))
+      return
+    }
+    const from = pl.ids.indexOf(active)
+    const to = pl.ids.indexOf(over)
+    if (from >= 0 && to >= 0) pl.move(from, to)
+  }
 
   const onSort = (by: SortBy): void => {
     if (sortBy === by) setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
@@ -66,6 +92,7 @@ export default function App(): JSX.Element {
       />
       {lib.error && <div className="banner error">{lib.error}</div>}
       {lib.scan && <SkippedBanner skipped={lib.scan.skipped} />}
+      <DndContext sensors={sensors} onDragStart={(e) => setDragging(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="layout">
         <section className="panel">
           <header className="panel-header">Libreria</header>
@@ -74,6 +101,7 @@ export default function App(): JSX.Element {
             total={tracks?.length ?? 0}
             selectedId={selectedId}
             onSelect={setSelectedId}
+            onAdd={pl.add}
             sortBy={sortBy}
             sortDir={sortDir}
             onSort={onSort}
@@ -92,14 +120,30 @@ export default function App(): JSX.Element {
               activeFilter={keyFilter}
               onKeyClick={(k) => setKeyFilter(keyFilter === k ? null : k)}
             />
-            <MatchList selected={selected} matches={matches} onSelect={setSelectedId} onAdd={() => {}} />
+            <MatchList selected={selected} matches={matches} onSelect={setSelectedId} onAdd={pl.add} />
           </div>
         </section>
         <section className="panel">
           <header className="panel-header">Playlist</header>
-          <div className="panel-body" />
+          <Playlist
+            name={pl.name}
+            onRename={pl.rename}
+            tracks={plTracks}
+            onRemove={pl.remove}
+            onClear={pl.clear}
+            onExport={() => setExporting(true)}
+          />
         </section>
       </div>
+      <DragOverlay>
+        {dragging?.startsWith('match:') ? (
+          <div className="drag-ghost">{byId.get(dragging.slice(6))?.title ?? ''}</div>
+        ) : null}
+      </DragOverlay>
+      </DndContext>
+      {exporting && (
+        <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} onClose={() => setExporting(false)} />
+      )}
     </div>
   )
 }

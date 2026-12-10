@@ -9,6 +9,7 @@ interface Props {
   total: number
   selectedId: string | null
   onSelect: (id: string) => void
+  onAdd: (id: string) => void
   sortBy: SortBy | null
   sortDir: SortDir
   onSort: (by: SortBy) => void
@@ -78,6 +79,7 @@ export function LibraryTable(p: Props): JSX.Element {
                   className={`lib-row${t.id === p.selectedId ? ' selected' : ''}`}
                   style={{ transform: `translateY(${v.start}px)`, height: ROW_H }}
                   onClick={() => p.onSelect(t.id)}
+                  onDoubleClick={() => p.onAdd(t.id)}
                 >
                   <span className="c-title cell">{t.title || '—'}</span>
                   <span className="c-artist cell muted">{t.artist || '—'}</span>
