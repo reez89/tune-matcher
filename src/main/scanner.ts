@@ -2,7 +2,14 @@ import { promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
 import type { ScanResult, Track } from '@shared/types'
 import { normalizeKey } from '@shared/camelot'
-import type { ScanCache } from './store'
+
+export interface CacheEntry {
+  mtimeMs: number
+  size: number
+  track: Track
+}
+/** Cache dei tag per percorso: un file con stessi mtime e dimensione non viene riletto. */
+export type ScanCache = Record<string, CacheEntry>
 
 const EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.flac', '.aiff', '.aif', '.wav'])
 const DRM_REASON = 'protetto da DRM (acquisto iTunes pre-2009): non utilizzabile in Serato'

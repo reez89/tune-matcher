@@ -1,6 +1,5 @@
 import { promises as fs } from 'fs'
-import { isAbsolute, resolve, sep } from 'path'
-import type { ScanResult } from '@shared/types'
+import { isAbsolute } from 'path'
 
 /** root deve essere una stringa con percorso assoluto di una directory esistente. */
 export async function assertRootDir(root: unknown): Promise<string> {
@@ -53,12 +52,4 @@ export function isTrustedUrl(url: string | undefined | null, t: TrustedOrigins):
     }
   }
   return u.protocol === 'file:' && u.href.split(/[?#]/)[0] === t.indexFileUrl
-}
-
-/** Tiene solo i brani (e i file non letti) il cui percorso sta dentro `root`. */
-export function filterToRoot(r: ScanResult, root: string): ScanResult {
-  const base = resolve(root)
-  const prefix = base.endsWith(sep) ? base : base + sep
-  const inside = (p: string): boolean => resolve(p).startsWith(prefix)
-  return { root, tracks: r.tracks.filter((t) => inside(t.path)), skipped: r.skipped.filter((x) => inside(x.path)) }
 }

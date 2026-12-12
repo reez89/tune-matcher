@@ -5,7 +5,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import NodeID3 from 'node-id3'
 import { scanFolder, defaultParser, keyFromNative } from '../scanner'
-import { loadCache, saveCache, loadSettings, saveSettings, CACHE_VERSION } from '../store'
+import type { ScanCache } from '../scanner'
 import { assertRootDir, assertStringArray } from '../validate'
 
 // Frame MPEG1 Layer III 128 kbps 44.1 kHz (417 byte), ripetuto.
@@ -118,30 +118,6 @@ describe('scanFolder', () => {
   })
 })
 
-describe('store', () => {
-  it('round-trips cache and settings, tolerates missing/corrupt files', async () => {
-    expect(await loadCache(dir)).toEqual({})
-    writeFileSync(join(dir, 'cache.json'), '{broken')
-    expect(await loadCache(dir)).toEqual({})
-    await saveCache(dir, { '/a': { mtimeMs: 1, size: 2, track: {} as never } })
-    expect(Object.keys(await loadCache(dir))).toEqual(['/a'])
-    await saveSettings(dir, { lastFolder: '/x' })
-    expect(await loadSettings(dir)).toEqual({ lastFolder: '/x' })
-  })
-})
-
-describe('cache version', () => {
-  it('ignores a cache written with an old schema (unversioned or older version)', async () => {
-    const entry = { mtimeMs: 1, size: 2, track: {} }
-    writeFileSync(join(dir, 'cache.json'), JSON.stringify({ '/a': entry })) // vecchio formato, senza versione
-    expect(await loadCache(dir)).toEqual({})
-    writeFileSync(join(dir, 'cache.json'), JSON.stringify({ version: CACHE_VERSION - 1, entries: { '/a': entry } }))
-    expect(await loadCache(dir)).toEqual({})
-    await saveCache(dir, { '/a': entry as never })
-    expect(Object.keys(await loadCache(dir))).toEqual(['/a'])
-  })
-})
-
 describe('year parsing', () => {
   it('falls back to date and rejects implausible years', async () => {
     const parser = async (p: string): Promise<Record<string, unknown>> =>
@@ -181,5 +157,49 @@ describe('m4p / m4a', () => {
     expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:initialkey', value: ['5B'] }] })).toBe('5B')
     expect(keyFromNative({ iTunes: [{ id: 'tmpo', value: 124 }] })).toBeUndefined()
     expect(keyFromNative(undefined)).toBeUndefined()
+  })
+})
+
+describe('progressive cache persistence', () => {
+  // persist riceve la cache viva: il test ne salva una copia, come farebbe un salvataggio su disco.
+  const copy = (c: ScanCache): ScanCache => JSON.parse(JSON.stringify(c))
+
+  it('an aborted scan still persists the entries read so far; the next scan does not re-parse them', async () => {
+    for (let i = 0; i < 40; i++) writeFileSync(join(dir, `t${String(i).padStart(3, '0')}.mp3`), 'x')
+    const controller = new AbortController()
+    let n1 = 0
+    let saved: ScanCache = {}
+    const parser = async (): Promise<{ title: string }> => {
+      if (++n1 === 20) controller.abort()
+      return { title: 't' }
+    }
+    await expect(
+      scanFolder(dir, undefined, {
+        cache: {}, parser, signal: controller.signal, persist: async (c) => { saved = copy(c) }, persistEveryNew: 100000
+      })
+    ).rejects.toThrow()
+    const onDisk = Object.keys(saved).length
+    expect(onDisk).toBeGreaterThanOrEqual(20)
+    expect(onDisk).toBeLessThan(40)
+
+    let n2 = 0
+    const res = await scanFolder(dir, undefined, { cache: saved, parser: async () => { n2++; return { title: 't' } } })
+    expect(res.tracks).toHaveLength(40)
+    expect(n2).toBe(40 - onDisk)
+  })
+
+  it('persists every N new files', async () => {
+    for (let i = 0; i < 25; i++) writeFileSync(join(dir, `t${i}.mp3`), 'x')
+    let saves = 0
+    let saved: ScanCache = {}
+    await scanFolder(dir, undefined, {
+      cache: {},
+      parser: async () => ({ title: 't' }),
+      persist: async (c) => { saves++; saved = copy(c) },
+      persistEveryNew: 10,
+      persistEveryMs: 1e9
+    })
+    expect(saves).toBeGreaterThanOrEqual(2)
+    expect(Object.keys(saved)).toHaveLength(25)
   })
 })

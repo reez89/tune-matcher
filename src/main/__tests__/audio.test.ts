@@ -7,6 +7,7 @@ import { serveAudio, parseRange, mimeFor } from '../audio'
 let dir: string
 let file: string
 let link: string
+let linked = false // su Windows creare symlink richiede permessi speciali
 const lookup = (id: string): string | undefined => ({ f: file, l: link })[id]
 
 beforeAll(() => {
@@ -14,7 +15,12 @@ beforeAll(() => {
   file = join(dir, 'a.mp3')
   link = join(dir, 'link.mp3')
   writeFileSync(file, Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256)))
-  symlinkSync(file, link)
+  try {
+    symlinkSync(file, link)
+    linked = true
+  } catch {
+    /* il test del symlink viene saltato */
+  }
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -50,8 +56,14 @@ describe('serveAudio', () => {
   it('unknown id → 404', async () => {
     expect((await serveAudio('nope', null, lookup)).status).toBe(404)
   })
-  it('symlink → 404', async () => {
+  it('symlink → 404', async (ctx) => {
+    if (!linked) ctx.skip()
     expect((await serveAudio('l', null, lookup)).status).toBe(404)
+  })
+  it('accepts an async lookup (Libreria.activeTrack)', async () => {
+    const r = await serveAudio('f', 'bytes=0-9', async (id) => lookup(id))
+    expect(r.status).toBe(206)
+    expect((await serveAudio('nope', null, async () => undefined)).status).toBe(404)
   })
   it('missing file → 404', async () => {
     expect((await serveAudio('x', null, () => join(dir, 'gone.mp3'))).status).toBe(404)

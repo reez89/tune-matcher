@@ -1,6 +1,6 @@
-import type { LibraryResult, Source } from '@shared/types'
+import type { LibraryResult, SourceInfo } from '@shared/types'
 
-export type SourceInfo = Source & { available: boolean }
+export type { SourceInfo }
 
 export interface BootDeps {
   getSources(): Promise<SourceInfo[]>

@@ -1,7 +1,10 @@
 import { app, BrowserWindow, protocol, session } from 'electron'
+import { homedir } from 'os'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
-import { registerIpc, getActiveTrackPath } from './ipc'
+import { registerIpc } from './ipc'
+import { createLibrary } from './library'
+import { detectAppleMusicFolder } from './appleMusic'
 import { serveAudio } from './audio'
 import { isTrustedUrl } from './validate'
 
@@ -54,7 +57,12 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 app.whenReady().then(() => {
-  // tm-audio://track/<encodeURIComponent(id)>: serve solo gli id dell'ultima scansione.
+  // La Libreria inizia subito a caricare impostazioni e snapshot; i suoi metodi aspettano da soli.
+  const library = createLibrary({
+    userDataDir: app.getPath('userData'),
+    detectAppleMusic: () => detectAppleMusicFolder(homedir())
+  })
+  // tm-audio://track/<encodeURIComponent(id)>: serve solo i brani attivi.
   protocol.handle('tm-audio', (req) => {
     let id: string
     try {
@@ -64,12 +72,12 @@ app.whenReady().then(() => {
     } catch {
       return new Response('Bad request', { status: 400 })
     }
-    return serveAudio(id, req.headers.get('range'), getActiveTrackPath)
+    return serveAudio(id, req.headers.get('range'), async (tid) => (await library.activeTrack(tid))?.path)
   })
   // L'app non usa permessi (camera, geolocalizzazione, ecc.): nega tutto.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
-  registerIpc(trusted)
+  registerIpc(trusted, library)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

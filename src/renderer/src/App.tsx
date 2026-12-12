@@ -74,6 +74,12 @@ export default function App(): JSX.Element {
   // Gli id non più presenti dopo una riscansione vengono ignorati.
   const plTracks = useMemo(() => pl.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t), [pl.ids, byId])
 
+  // Se il brano in riproduzione non è più attivo (sorgente rimossa/disattivata, disco staccato), ferma il player.
+  const { currentId, stop } = player
+  useEffect(() => {
+    if (tracks && currentId && !byId.has(currentId)) stop()
+  }, [tracks, byId, currentId, stop])
+
   const sel = selected
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

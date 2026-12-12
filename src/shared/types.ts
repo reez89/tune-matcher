@@ -19,3 +19,7 @@ export interface LibraryResult {
   sources: SourceStatus[];
 }
 export interface ScanProgress { sourceId: string; label: string; done: number; total: number; }
+/** Sorgente con la sua disponibilità (cartella esistente / disco collegato) al momento della lettura. */
+export type SourceInfo = Source & { available: boolean }
+/** Stato completo della Libreria: tutte le sorgenti + l'unione dei brani delle sorgenti attive. */
+export interface LibraryState { sources: SourceInfo[]; library: LibraryResult; }

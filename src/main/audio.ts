@@ -39,9 +39,9 @@ export function parseRange(header: string | null, size: number): { start: number
 export async function serveAudio(
   id: string,
   rangeHeader: string | null,
-  lookup: (id: string) => string | undefined
+  lookup: (id: string) => string | undefined | Promise<string | undefined>
 ): Promise<Response> {
-  const path = lookup(id)
+  const path = await lookup(id)
   if (!path) return new Response('Not found', { status: 404 })
   let size: number
   try {
