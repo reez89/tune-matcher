@@ -1,62 +1,60 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLibrary } from '../useLibrary'
 
 const state = vi.hoisted(() => ({ setters: [] as ReturnType<typeof vi.fn>[] }))
 
 vi.mock('react', () => ({
-  useCallback: (fn: unknown) => fn,
-  useEffect: () => {},
-  useRef: (value: unknown) => ({ current: value }),
-  useState: (value: unknown) => {
+  useState: (initial: unknown) => {
     const setter = vi.fn()
     state.setters.push(setter)
-    return [value, setter]
-  }
+    return [initial, setter]
+  },
+  useCallback: (callback: unknown) => callback,
+  useEffect: () => {},
+  useRef: (initial: unknown) => ({ current: initial })
 }))
 vi.mock('../useLang', () => ({ useLang: () => ({ lang: 'en' }) }))
 
-import { useLibrary } from '../useLibrary'
-
 describe('useLibrary addSource', () => {
+  const addSource = vi.fn()
+  const getSources = vi.fn()
+  const getCachedLibrary = vi.fn()
+
   beforeEach(() => {
     state.setters = []
+    vi.resetAllMocks()
+    vi.stubGlobal('window', { api: { addSource, getSources, getCachedLibrary } })
   })
 
-  it('reports rejected folder requests and clears the error on retry', async () => {
-    const addSource = vi.fn().mockRejectedValueOnce(new Error('EACCES')).mockResolvedValueOnce({})
-    vi.stubGlobal('window', { api: { addSource } })
-    const lib = useLibrary()
+  it('reports rejected requests and clears the previous error on retry', async () => {
+    addSource.mockRejectedValueOnce(new Error('EACCES')).mockResolvedValueOnce({})
+    const library = useLibrary()
     const setError = state.setters[5]
 
-    await expect(lib.addSource()).resolves.toBeNull()
-    expect(setError).toHaveBeenLastCalledWith('EACCES')
-    await expect(lib.addSource()).resolves.toBeNull()
-    expect(setError).toHaveBeenLastCalledWith(null)
+    await expect(library.addSource()).resolves.toBeNull()
+    expect(setError).toHaveBeenNthCalledWith(1, null)
+    expect(setError).toHaveBeenNthCalledWith(2, 'EACCES')
+    await expect(library.addSource()).resolves.toBeNull()
+    expect(setError).toHaveBeenNthCalledWith(3, null)
     expect(addSource).toHaveBeenCalledWith('en')
-    vi.unstubAllGlobals()
   })
 
-  it('returns structured conflicts without replacing them with a library error', async () => {
-    const error = { code: 'duplicate', source: { kind: 'folder', label: 'Music' } }
-    vi.stubGlobal('window', { api: { addSource: vi.fn().mockResolvedValue({ error }) } })
-    const lib = useLibrary()
+  it('returns structured conflicts without treating them as exceptions', async () => {
+    const conflict = { code: 'duplicate', source: { kind: 'folder', label: 'Music' } }
+    addSource.mockResolvedValue({ error: conflict })
+    const library = useLibrary()
 
-    await expect(lib.addSource()).resolves.toEqual(error)
+    await expect(library.addSource()).resolves.toEqual(conflict)
     expect(state.setters[5]).toHaveBeenCalledTimes(1)
-    expect(state.setters[5]).toHaveBeenCalledWith(null)
-    vi.unstubAllGlobals()
+    expect(getSources).not.toHaveBeenCalled()
   })
 
-  it('reports failures while refreshing after an added source', async () => {
-    vi.stubGlobal('window', {
-      api: {
-        addSource: vi.fn().mockResolvedValue({ source: { id: 's1' } }),
-        getSources: vi.fn().mockRejectedValue('refresh failed')
-      }
-    })
-    const lib = useLibrary()
+  it('reports a non-Error rejection during the refresh', async () => {
+    addSource.mockResolvedValue({ source: { id: 's1' } })
+    getSources.mockRejectedValue('refresh failed')
+    const library = useLibrary()
 
-    await expect(lib.addSource()).resolves.toBeNull()
+    await expect(library.addSource()).resolves.toBeNull()
     expect(state.setters[5]).toHaveBeenLastCalledWith('refresh failed')
-    vi.unstubAllGlobals()
   })
 })
