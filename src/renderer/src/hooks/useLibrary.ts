@@ -56,9 +56,14 @@ export function useLibrary() {
   }, [run])
 
   const addSource = useCallback(async (): Promise<AddSourceError | null> => {
-    const r = await window.api.addSource(lang)
-    if (r.error) return r.error
-    if (r.source) await afterChange()
+    setError(null)
+    try {
+      const r = await window.api.addSource(lang)
+      if (r.error) return r.error
+      if (r.source) await afterChange()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
     return null
   }, [afterChange, lang])
 
