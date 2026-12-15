@@ -50,6 +50,17 @@ La prima scansione di una libreria grande può richiedere qualche minuto; le suc
 
 I brani senza BPM o chiave nei tag compaiono nella libreria ma non vengono mai suggeriti. Analizzali prima in Serato.
 
+### Creare l'installer
+
+Dopo `npm install`, lancia il comando per il sistema che stai usando. Il risultato finisce in `dist`.
+
+| Sistema | Comando | Risultato |
+|---|---|---|
+| Windows | `npm run build:win` | installer `.exe` |
+| macOS | `npm run build:mac` | `.dmg` per il processore del tuo Mac (Apple silicon o Intel) |
+
+La versione per Mac si può creare solo su un Mac. Gli installer non sono firmati con un certificato da sviluppatore, quindi Windows o macOS possono mostrare un avviso quando li apri su un altro computer.
+
 ## Come vengono valutati i brani
 
 | Stelle | Chiave | Esempio da 8A |
