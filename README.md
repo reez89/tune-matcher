@@ -8,6 +8,12 @@ A desktop app for macOS and Windows for DJs who make mashups. Pick a track from 
 
 It reads the BPM and key that Serato (or another analyser) has already saved in your files' tags. It does not analyse audio itself.
 
+### Download
+
+**[⬇ Windows](https://github.com/reez89/tune-matcher/releases/latest/download/Tune-Matcher-Windows.exe)** · **[⬇ macOS](https://github.com/reez89/tune-matcher/releases/latest/download/Tune-Matcher-macOS.dmg)**
+
+Then follow the [install steps](#install).
+
 > **Status:** early version (0.1). It runs on macOS and Windows. The Serato crate export on Windows is new and has not been checked in Serato yet.
 
 ## Features
@@ -25,19 +31,19 @@ Supported formats: mp3, m4a, aac, flac, aiff, wav.
 
 ## Install
 
-Download the latest version from the [Releases page](https://github.com/reez89/tune-matcher/releases/latest). You do not need to install anything else.
+Download the latest version for [Windows](https://github.com/reez89/tune-matcher/releases/latest/download/Tune-Matcher-Windows.exe) or [macOS](https://github.com/reez89/tune-matcher/releases/latest/download/Tune-Matcher-macOS.dmg). You do not need to install anything else. Older versions are on the [Releases page](https://github.com/reez89/tune-matcher/releases).
 
-The app is free and not signed with a paid certificate, so your computer shows a warning the first time you open it. Only download it from the page above.
+The app is free and not signed with a paid certificate, so your computer shows a warning the first time you open it. Only download it from this page.
 
 **Windows**
 
-1. Download the file ending in `-Windows.exe` and open it.
+1. Open `Tune-Matcher-Windows.exe`.
 2. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
 3. The app installs and opens by itself. You will find it in the Start menu.
 
 **Mac** (Apple silicon or Intel)
 
-1. Download the file ending in `-Mac.dmg`, open it and drag Tune Matcher into Applications.
+1. Open `Tune-Matcher-macOS.dmg` and drag Tune Matcher into Applications.
 2. Open Tune Matcher from Applications. macOS blocks it: close the message without moving the app to the Trash.
 3. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Tune Matcher, then confirm.
 

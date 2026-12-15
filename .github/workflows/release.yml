@@ -22,8 +22,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: windows-latest, command: 'build:win', name: windows, file: 'dist/*-Windows.exe' }
-          - { os: macos-latest, command: 'build:mac', name: mac, file: 'dist/*-Mac.dmg' }
+          - { os: windows-latest, command: 'build:win', name: windows, file: 'dist/Tune-Matcher-Windows.exe' }
+          - { os: macos-latest, command: 'build:mac', name: mac, file: 'dist/Tune-Matcher-macOS.dmg' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = Get-Item dist/*-Windows.exe
+          $setup = Get-Item dist/Tune-Matcher-Windows.exe
           Start-Process $setup.FullName -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Tune Matcher.exe' | Select-Object -First 1
           if (-not $exe) { throw 'The app was not installed' }
@@ -61,7 +61,7 @@ jobs:
       - name: Install and open the app (macOS)
         if: runner.os == 'macOS'
         run: |
-          hdiutil attach dist/*-Mac.dmg -nobrowse -mountpoint "$RUNNER_TEMP/dmg"
+          hdiutil attach dist/Tune-Matcher-macOS.dmg -nobrowse -mountpoint "$RUNNER_TEMP/dmg"
           cp -R "$RUNNER_TEMP/dmg/Tune Matcher.app" "$RUNNER_TEMP/"
           hdiutil detach "$RUNNER_TEMP/dmg"
           app="$RUNNER_TEMP/Tune Matcher.app"

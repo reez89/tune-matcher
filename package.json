@@ -56,14 +56,14 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "Tune-Matcher-${version}-Windows.${ext}"
+      "artifactName": "Tune-Matcher-Windows.${ext}"
     },
     "mac": {
       "target": {
         "target": "dmg",
         "arch": "universal"
       },
-      "artifactName": "Tune-Matcher-${version}-Mac.${ext}",
+      "artifactName": "Tune-Matcher-macOS.${ext}",
       "category": "public.app-category.music",
       "identity": "-",
       "hardenedRuntime": false
