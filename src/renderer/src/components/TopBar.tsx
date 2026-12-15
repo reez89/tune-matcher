@@ -1,8 +1,13 @@
+import { useT } from '../hooks/useLang'
+import { LangSelect } from './LangSelect'
+
 interface Props {
   sourcesControl: React.ReactNode
   scanning: boolean
   refreshing?: boolean
-  progress: { done: number; total: number; label?: string }
+  progress: { done: number; total: number }
+  /** Sorgente in corso di scansione. */
+  progressLabel: string | null
   search: string
   onSearch: (v: string) => void
   tolerance: number
@@ -13,6 +18,7 @@ interface Props {
 }
 
 export function TopBar(p: Props): JSX.Element {
+  const t = useT()
   const pct = p.progress.total > 0 ? (p.progress.done / p.progress.total) * 100 : 0
   return (
     <header className="topbar">
@@ -22,28 +28,28 @@ export function TopBar(p: Props): JSX.Element {
         </div>
         {p.sourcesControl}
         <button className="btn" onClick={p.onRescan} disabled={p.scanning}>
-          Riscansiona
+          {t.rescan}
         </button>
         {p.scanning && p.refreshing && (
           <span className="muted refresh-note">
             <span className="spinner" aria-hidden />
-            Aggiornamento{p.progress.label ? ` ${p.progress.label}` : ' libreria'}{p.progress.total > 0 ? ` ${p.progress.done}/${p.progress.total}` : ''}
+            {t.updating(p.progressLabel)}{p.progress.total > 0 ? ` ${p.progress.done}/${p.progress.total}` : ''}
           </span>
         )}
         {p.scanning && !p.refreshing && (
           <span className="muted">
-            Analisi {p.progress.done}/{p.progress.total}
+            {t.scanning} {p.progress.done}/{p.progress.total}
           </span>
         )}
         <input
           className="search"
           type="search"
-          placeholder="Cerca titolo o artista"
+          placeholder={t.searchLibrary}
           value={p.search}
           onChange={(e) => p.onSearch(e.target.value)}
         />
         <label className="slider">
-          <span>Tolleranza BPM ±{Math.round(p.tolerance * 100)}%</span>
+          <span>{t.bpmTolerance(Math.round(p.tolerance * 100))}</span>
           <input
             type="range"
             min={2}
@@ -55,8 +61,9 @@ export function TopBar(p: Props): JSX.Element {
         </label>
         <label className="toggle">
           <input type="checkbox" checked={p.energyBoost} onChange={(e) => p.onEnergyBoost(e.target.checked)} />
-          <span>Energy boost</span>
+          <span>{t.energyBoost}</span>
         </label>
+        <LangSelect />
       </div>
       <div className="progress" aria-hidden>
         {p.scanning && !p.refreshing && <div className="progress-bar" style={{ width: `${pct}%` }} />}

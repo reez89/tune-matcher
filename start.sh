@@ -6,9 +6,8 @@ cd "$(dirname "$0")"
 
 node_ok() {
   command -v node >/dev/null 2>&1 || return 1
-  local major
-  major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null) || return 1
-  [ "$major" -ge 20 ]
+  # Electron richiede Node >= 22.12
+  node -e 'const [M, m] = process.versions.node.split(".").map(Number); process.exit(M > 22 || (M === 22 && m >= 12) ? 0 : 1)' 2>/dev/null
 }
 
 # Se node manca o è troppo vecchio/rotto, prova le versioni installate con nvm.
@@ -20,7 +19,7 @@ if ! node_ok; then
 fi
 
 if ! node_ok; then
-  echo "Errore: serve Node.js >= 20 (https://nodejs.org). Installalo e riprova." >&2
+  echo "Errore: serve Node.js >= 22.12 (https://nodejs.org). Installalo e riprova." >&2
   exit 1
 fi
 

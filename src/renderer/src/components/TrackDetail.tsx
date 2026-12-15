@@ -1,4 +1,5 @@
 import type { Track } from '@shared/types'
+import { useT } from '../hooks/useLang'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
 import { formatBpm } from '../lib/library'
@@ -10,7 +11,8 @@ export function formatDuration(sec: number | null): string {
 }
 
 export function TrackDetail({ track }: { track: Track | null }): JSX.Element {
-  if (!track) return <div className="detail detail-empty">Seleziona un brano dalla libreria</div>
+  const t = useT()
+  if (!track) return <div className="detail detail-empty">{t.selectTrack}</div>
   return (
     <div className="detail">
       <div className="detail-titlerow">

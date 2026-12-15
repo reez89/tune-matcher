@@ -72,6 +72,9 @@ body {
 .slider input { accent-color: var(--accent); }
 .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .toggle input { accent-color: var(--accent); }
+.lang-select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font: inherit; cursor: pointer; }
+.lang-select:focus { outline: none; border-color: var(--accent); }
+.onboarding .lang-select { margin-top: 16px; }
 .onboarding { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
 .onboarding h1 { margin: 0; font-size: 24px; font-weight: 600; }
 .onboarding p { margin: 0 0 8px; color: var(--muted); }

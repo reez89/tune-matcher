@@ -121,7 +121,7 @@ describe('exportPlaylist', () => {
   it('empty playlist → error', async () => {
     const res = await exportPlaylist('Mix', [], false, home)
     expect(res.status).toBe('error')
-    expect(res.message).toBeTruthy()
+    expect(res.code).toBe('empty')
     expect(existsSync(join(home, 'Music'))).toBe(false)
   })
 
@@ -139,6 +139,11 @@ describe('exportPlaylist', () => {
     expect(sanitizeCrateName('a\u0000b\u007fc')).toBe('abc')
   })
 
+  it('refuses to replace a destination that is not a regular file', async () => {
+    mkdirSync(crateFile('Dir'), { recursive: true })
+    expect(await exportPlaylist('Dir', tracks, true, home)).toMatchObject({ status: 'error', code: 'unsafeTarget', crates: [] })
+  })
+
   it('refuses to write through a symlinked destination', async () => {
     const sub = join(home, 'Music', '_Serato_', 'Subcrates')
     mkdirSync(sub, { recursive: true })
@@ -147,6 +152,7 @@ describe('exportPlaylist', () => {
     symlinkSync(outside, join(sub, 'Evil.crate'))
     const res = await exportPlaylist('Evil', tracks, true, home)
     expect(res.status).toBe('error')
+    expect(res.code).toBe('unsafeTarget')
     expect(readFileSync(outside, 'utf8')).toBe('keep')
   })
 })

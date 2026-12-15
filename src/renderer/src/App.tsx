@@ -3,10 +3,13 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { PlayerContext, usePlayer } from './hooks/usePlayer'
 import { PlayerBar } from './components/PlayerBar'
 import { usePlaylist } from './hooks/usePlaylist'
+import { resolvePlaylist } from './lib/playlist'
 import { Playlist } from './components/Playlist'
 import { ExportDialog } from './components/ExportDialog'
-import type { CamelotKey, MatchMode, Track } from '@shared/types'
+import type { AddSourceError, CamelotKey, MatchMode } from '@shared/types'
 import { useLibrary } from './hooks/useLibrary'
+import { useLang } from './hooks/useLang'
+import { addSourceErrorText, sourceLabel } from './lib/messages'
 import { SourceLabelsContext } from './components/SourceDot'
 import { SourcesPopover } from './components/SourcesPopover'
 import { TopBar } from './components/TopBar'
@@ -21,10 +24,12 @@ import { LibraryTable } from './components/LibraryTable'
 import { filterTracks, sortTracks, type SortBy, type SortDir } from './lib/library'
 
 export default function App(): JSX.Element {
+  const { t } = useLang()
   const lib = useLibrary()
   const pl = usePlaylist()
   const player = usePlayer()
   const [exporting, setExporting] = useState(false)
+  const [onboardingError, setOnboardingError] = useState<AddSourceError | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   const [search, setSearch] = useState('')
@@ -52,7 +57,7 @@ export default function App(): JSX.Element {
   const [sortBy, setSortBy] = useState<SortBy | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
-  const sourceLabels = useMemo(() => new Map(lib.sources.map((s) => [s.id, s.label])), [lib.sources])
+  const sourceLabels = useMemo(() => new Map(lib.sources.map((s) => [s.id, sourceLabel(s, t)])), [lib.sources, t])
   const tracks = lib.scan?.tracks
   const rows = useMemo(() => {
     const f = filterTracks(tracks ?? [], search, keyFilter)
@@ -71,8 +76,9 @@ export default function App(): JSX.Element {
   )
 
   const byId = useMemo(() => new Map((tracks ?? []).map((t) => [t.id, t])), [tracks])
-  // Gli id non più presenti dopo una riscansione vengono ignorati.
-  const plTracks = useMemo(() => pl.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t), [pl.ids, byId])
+  const { tracks: plTracks, missing } = useMemo(() => resolvePlaylist(pl.ids, byId), [pl.ids, byId])
+  const plMissing = tracks ? missing : 0 // prima del caricamento della libreria non si sa ancora
+  const transition = useMemo(() => ({ tolerance, energyBoost }), [tolerance, energyBoost])
 
   // Se il brano in riproduzione non è più attivo (sorgente rimossa/disattivata, disco staccato), ferma il player.
   const { currentId, stop } = player
@@ -129,12 +135,13 @@ export default function App(): JSX.Element {
     }
   }
 
+  const libError = lib.error ? t.libraryError(lib.error) : null
   if (lib.booting) return <div className="app boot"><div className="brand brand-lg">Tune Matcher<span className="accent">.</span></div></div>
   if (lib.needsOnboarding)
     return (
       <Onboarding
-        onChoose={() => void lib.addSource()}
-        error={lib.error}
+        onChoose={async () => setOnboardingError(await lib.addSource())}
+        error={onboardingError ? addSourceErrorText(onboardingError, t) : libError}
         onUseAppleMusic={lib.appleMusic ? lib.useAppleMusic : null}
       />
     )
@@ -158,6 +165,7 @@ export default function App(): JSX.Element {
         scanning={lib.scanning}
         refreshing={lib.refreshing}
         progress={lib.progress}
+        progressLabel={sourceLabels.get(lib.progress.sourceId ?? '') ?? null}
         search={search}
         onSearch={setSearch}
         tolerance={tolerance}
@@ -166,12 +174,12 @@ export default function App(): JSX.Element {
         onEnergyBoost={setEnergyBoost}
         onRescan={lib.rescan}
       />
-      {lib.error && <div className="banner error">{lib.error}</div>}
+      {libError && <div className="banner error">{libError}</div>}
       {lib.scan && <SkippedBanner skipped={lib.scan.skipped} />}
       <DndContext sensors={sensors} onDragStart={(e) => setDragging(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="layout">
         <section className="panel">
-          <header className="panel-header">Libreria</header>
+          <header className="panel-header">{t.library}</header>
           <LibraryTable
             rows={rows}
             total={tracks?.length ?? 0}
@@ -187,7 +195,7 @@ export default function App(): JSX.Element {
           />
         </section>
         <section className="panel">
-          <header className="panel-header">Brano</header>
+          <header className="panel-header">{t.track}</header>
           <div className="panel-body center-col">
             <div className="head-wrap">
               <div className="head">
@@ -204,10 +212,10 @@ export default function App(): JSX.Element {
                 <TrackDetail track={selected} />
               </div>
             </div>
-            <div className="segmented" role="group" aria-label="Modalità">
+            <div className="segmented" role="group" aria-label={t.mode}>
               {(['acappella', 'instrumental'] as const).map((m) => (
                 <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                  {m === 'acappella' ? 'Acappella compatibili' : 'Strumentali compatibili'}
+                  {m === 'acappella' ? t.matchingAcappellas : t.matchingInstrumentals}
                 </button>
               ))}
             </div>
@@ -215,11 +223,13 @@ export default function App(): JSX.Element {
           </div>
         </section>
         <section className="panel">
-          <header className="panel-header">Playlist</header>
+          <header className="panel-header">{t.playlist}</header>
           <Playlist
             name={pl.name}
             onRename={pl.rename}
             tracks={plTracks}
+            missing={plMissing}
+            transition={transition}
             onRemove={pl.remove}
             onClear={pl.clear}
             onExport={() => setExporting(true)}
@@ -234,7 +244,7 @@ export default function App(): JSX.Element {
       </DndContext>
       <PlayerBar track={player.currentId ? byId.get(player.currentId) ?? null : null} />
       {exporting && (
-        <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} onClose={() => setExporting(false)} />
+        <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} missing={plMissing} onClose={() => setExporting(false)} />
       )}
     </div>
     </SourceLabelsContext.Provider>

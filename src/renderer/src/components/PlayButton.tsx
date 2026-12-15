@@ -1,6 +1,8 @@
+import { useT } from '../hooks/useLang'
 import { usePlayerCtx } from '../hooks/usePlayer'
 
 export function PlayButton({ id, size = 'sm' }: { id: string; size?: 'sm' | 'lg' }): JSX.Element {
+  const t = useT()
   const p = usePlayerCtx()
   const active = p.currentId === id
   const playing = active && p.playing
@@ -9,8 +11,8 @@ export function PlayButton({ id, size = 'sm' }: { id: string; size?: 'sm' | 'lg'
     <button
       className={`play-btn${active ? ' active' : ''}${size === 'lg' ? ' lg' : ''}`}
       style={{ width: px, height: px }}
-      aria-label={playing ? 'Pausa' : 'Riproduci'}
-      title={playing ? 'Pausa' : 'Anteprima'}
+      aria-label={playing ? t.pause : t.play}
+      title={playing ? t.pause : t.preview}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => { e.stopPropagation(); p.toggle(id) }}
       onDoubleClick={(e) => e.stopPropagation()}

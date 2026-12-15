@@ -22,7 +22,7 @@ export function usePlayer() {
   const [position, setPosition] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(() => audio.volume)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const syncDuration = (): void => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0)
@@ -35,7 +35,7 @@ export function usePlayer() {
       ['loadedmetadata', syncDuration],
       ['error', () => {
         if (!audio.getAttribute('src')) return
-        setError('Impossibile riprodurre questo file')
+        setError(true)
         setPlaying(false)
         audio.pause()
       }]
@@ -55,13 +55,13 @@ export function usePlayer() {
         return
       }
       setCurrentId(id)
-      setError(null)
+      setError(false)
       setPosition(0)
       setDuration(0)
       audio.src = audioUrl(id)
       void audio.play().catch((e: unknown) => {
         if (e instanceof DOMException && e.name === 'AbortError') return
-        setError('Impossibile riprodurre questo file')
+        setError(true)
         setPlaying(false)
       })
     },

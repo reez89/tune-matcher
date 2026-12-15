@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs'
 import { randomBytes } from 'crypto'
 import { dirname, join, resolve, sep } from 'path'
-import type { LibraryState, ScanProgress, ScanResult, Source, Track } from '@shared/types'
+import type { AddSourceError, LibraryState, ScanProgress, ScanResult, Source, Track } from '@shared/types'
 import { scanFolder, type ScanCache, type TagParser } from './scanner'
 import { addSourceToList, mergeLibrary, migrateSources } from './sources'
 
@@ -24,7 +24,7 @@ export interface LibraryDeps {
 export interface Library {
   /** Sorgenti con disponibilità + unione dei brani delle sorgenti attive. Ricontrolla i dischi. */
   state(): Promise<LibraryState>
-  addSource(path: string): Promise<LibraryState | { error: string }>
+  addSource(path: string): Promise<LibraryState | { error: AddSourceError }>
   /** Annulla la sua scansione in corso, cancella snapshot e voci della cache. */
   removeSource(id: string): Promise<LibraryState>
   /** Disabilitare annulla la sua scansione in corso; snapshot e cache restano. */

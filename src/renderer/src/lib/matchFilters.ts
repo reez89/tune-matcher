@@ -1,3 +1,4 @@
+import type { Messages } from '@shared/i18n'
 import type { Match } from '@shared/types'
 
 export type MatchFilters = {
@@ -69,8 +70,8 @@ export function facetOptions(matches: Match[]): {
   }
 }
 
-export function yearLabel(f: MatchFilters): string | null {
+export function yearLabel(f: MatchFilters, t: Pick<Messages, 'sinceYear' | 'untilYear'>): string | null {
   if (f.yearFrom == null && f.yearTo == null) return null
   if (f.yearFrom != null && f.yearTo != null) return `${f.yearFrom}–${f.yearTo}`
-  return f.yearFrom != null ? `da ${f.yearFrom}` : `fino al ${f.yearTo}`
+  return f.yearFrom != null ? t.sinceYear(f.yearFrom) : t.untilYear(f.yearTo!)
 }

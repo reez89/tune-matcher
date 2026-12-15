@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Match } from '@shared/types'
+import { useT } from '../hooks/useLang'
 import { useSourceLabels } from './SourceDot'
 import { activeFilterCount, emptyFilters, facetOptions, type FacetOption, type MatchFilters } from '../lib/matchFilters'
 
 function Facet({
-  title, options, selected, onToggle
-}: { title: string; options: FacetOption[]; selected: string[]; onToggle: (v: string) => void }): JSX.Element {
+  title, search, options, selected, onToggle
+}: { title: string; search: string; options: FacetOption[]; selected: string[]; onToggle: (v: string) => void }): JSX.Element {
+  const t = useT()
   const [q, setQ] = useState('')
   const sel = new Set(selected.map((s) => s.toLowerCase()))
   const present = new Set(options.map((o) => o.value.toLowerCase()))
@@ -15,9 +17,9 @@ function Facet({
   return (
     <section className="fp-section">
       <div className="fp-title">{title}</div>
-      <input className="fp-input" placeholder={`Cerca ${title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="fp-input" placeholder={search} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="fp-list">
-        {shown.length === 0 && <div className="muted fp-none">Nessuna opzione</div>}
+        {shown.length === 0 && <div className="muted fp-none">{t.noOptions}</div>}
         {shown.map((o) => (
           <label key={o.value} className="fp-opt">
             <input type="checkbox" checked={sel.has(o.value.toLowerCase())} onChange={() => onToggle(o.value)} />
@@ -39,6 +41,7 @@ interface Props {
 }
 
 export function FilterPopover({ matches, filters, onChange }: Props): JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const btnRef = useRef<HTMLButtonElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
@@ -55,8 +58,8 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
     if (!open) return
     popRef.current?.querySelector<HTMLElement>('input')?.focus()
     const onDown = (e: MouseEvent): void => {
-      const t = e.target as Node
-      if (!popRef.current?.contains(t) && !btnRef.current?.contains(t)) setOpen(false)
+      const el = e.target as Node
+      if (!popRef.current?.contains(el) && !btnRef.current?.contains(el)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
@@ -83,16 +86,16 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden>
           <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
         </svg>
-        Filtri
+        {t.filters}
         {count > 0 && <span className="fp-badge">{count}</span>}
       </button>
       {open && (
-        <div className="fp-pop" ref={popRef} role="dialog" aria-label="Filtri compatibili">
-          <Facet title="Artista" options={opts.artists} selected={filters.artists} onToggle={(v) => toggle('artists', v)} />
-          <Facet title="Genere" options={opts.genres} selected={filters.genres} onToggle={(v) => toggle('genres', v)} />
+        <div className="fp-pop" ref={popRef} role="dialog" aria-label={t.matchFilters}>
+          <Facet title={t.artist} search={t.searchArtist} options={opts.artists} selected={filters.artists} onToggle={(v) => toggle('artists', v)} />
+          <Facet title={t.genre} search={t.searchGenre} options={opts.genres} selected={filters.genres} onToggle={(v) => toggle('genres', v)} />
           {labels.size > 1 && opts.sources.length > 0 && (
             <section className="fp-section">
-              <div className="fp-title">Sorgente</div>
+              <div className="fp-title">{t.source}</div>
               {opts.sources.map((o) => (
                 <label key={o.value} className="fp-opt">
                   <input
@@ -112,17 +115,17 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
             </section>
           )}
           <section className="fp-section">
-            <div className="fp-title">Anno</div>
+            <div className="fp-title">{t.year}</div>
             <div className="fp-years">
               <input
-                className="fp-input" type="number" inputMode="numeric" aria-label="Anno da"
-                placeholder={opts.yearMin != null ? `Da ${opts.yearMin}` : 'Da'}
+                className="fp-input" type="number" inputMode="numeric" aria-label={t.yearFrom}
+                placeholder={opts.yearMin != null ? `${t.from} ${opts.yearMin}` : t.from}
                 value={filters.yearFrom ?? ''}
                 onChange={(e) => onChange({ ...filters, yearFrom: toNum(e.target.value) })}
               />
               <input
-                className="fp-input" type="number" inputMode="numeric" aria-label="Anno a"
-                placeholder={opts.yearMax != null ? `A ${opts.yearMax}` : 'A'}
+                className="fp-input" type="number" inputMode="numeric" aria-label={t.yearTo}
+                placeholder={opts.yearMax != null ? `${t.to} ${opts.yearMax}` : t.to}
                 value={filters.yearTo ?? ''}
                 onChange={(e) => onChange({ ...filters, yearTo: toNum(e.target.value) })}
               />
@@ -130,11 +133,11 @@ export function FilterPopover({ matches, filters, onChange }: Props): JSX.Elemen
           </section>
           <label className="fp-opt fp-toggle">
             <input type="checkbox" checked={filters.onlyTopStars} onChange={(e) => onChange({ ...filters, onlyTopStars: e.target.checked })} />
-            <span>Solo ★★★</span>
+            <span>{t.onlyTopStars}</span>
           </label>
           <div className="fp-foot">
-            <button className="fp-reset" disabled={count === 0} onClick={() => onChange(emptyFilters)}>Azzera filtri</button>
-            <button className="btn btn-primary" style={{ padding: '4px 14px' }} onClick={close}>Fatto</button>
+            <button className="fp-reset" disabled={count === 0} onClick={() => onChange(emptyFilters)}>{t.resetFilters}</button>
+            <button className="btn btn-primary" style={{ padding: '4px 14px' }} onClick={close}>{t.done}</button>
           </div>
         </div>
       )}

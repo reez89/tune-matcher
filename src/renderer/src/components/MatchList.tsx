@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Match, MatchMode, Track } from '@shared/types'
+import { useT } from '../hooks/useLang'
+import type { Messages } from '@shared/i18n'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
 import { filterMatches } from '../lib/matches'
@@ -9,12 +11,12 @@ import { SourceDot, useSourceLabels } from './SourceDot'
 import { activeFilterCount, applyMatchFilters, emptyFilters, yearLabel, type MatchFilters } from '../lib/matchFilters'
 import { formatBpm } from '../lib/library'
 
-const REL: Record<Match['relation'], string> = {
-  same: 'stessa chiave',
-  relative: 'relativa',
-  adjacent: 'adiacente',
-  boost: 'energy boost'
-}
+const REL = {
+  same: 'relSame',
+  relative: 'relRelative',
+  adjacent: 'relAdjacent',
+  boost: 'relBoost'
+} as const satisfies Record<Match['relation'], keyof Messages>
 
 function stretchColor(pct: number): string {
   const a = Math.abs(pct)
@@ -28,6 +30,7 @@ export function formatStretch(pct: number): string {
 
 
 function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => void; onAdd: (id: string) => void }): JSX.Element {
+  const t = useT()
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `match:${m.track.id}` })
   return (
     <div
@@ -39,7 +42,7 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
       onClick={() => onSelect(m.track.id)}
     >
       <PlayButton id={m.track.id} />
-      <span className="stars" aria-label={`${m.stars} stelle`}>
+      <span className="stars" aria-label={t.stars(m.stars)}>
         {[1, 2, 3].map((i) => (
           <span key={i} style={{ color: i <= m.stars ? 'var(--accent)' : 'var(--border)' }}>★</span>
         ))}
@@ -48,18 +51,18 @@ function MatchRow({ m, onSelect, onAdd }: { m: Match; onSelect: (id: string) => 
         <span className="match-title" title={m.track.title}><SourceDot id={m.track.sourceId} />{m.track.title || '—'}</span>
         <span className="match-artist muted" title={m.track.artist}>
           {m.track.artist || '—'}
-          <span className="match-rel"> · {REL[m.relation]}{m.track.genre ? ` · ${m.track.genre}` : ''}</span>
+          <span className="match-rel"> · {t[REL[m.relation]]}{m.track.genre ? ` · ${m.track.genre}` : ''}</span>
         </span>
       </span>
       <span className="match-key"><KeyChip keyName={m.track.key} /></span>
       <span className="match-bpm">{formatBpm(m.track.bpm)}</span>
-      <span className="match-stretch" title="stretch dell'acappella" style={{ color: stretchColor(m.stretchPct) }}>
+      <span className="match-stretch" title={t.stretch} style={{ color: stretchColor(m.stretchPct) }}>
         {formatStretch(m.stretchPct)}
         {m.factor !== 1 && <span className="factor">{m.factor === 2 ? '×2' : '×½'}</span>}
       </span>
       <button
         className="add-btn"
-        title="Aggiungi alla playlist"
+        title={t.addToPlaylist} aria-label={t.addToPlaylist}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
@@ -86,7 +89,9 @@ interface Props {
 }
 
 export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, selected, matches, onSelect, onAdd }: Props): JSX.Element | null {
+  const t = useT()
   const labels = useSourceLabels()
+  const years = yearLabel(filters, t)
   const filtered = useMemo(() => applyMatchFilters(matches, filters), [matches, filters])
   const shown = useMemo(() => filterMatches(filtered, query), [filtered, query])
   const narrowed = query.trim() !== '' || activeFilterCount(filters) > 0
@@ -94,21 +99,19 @@ export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, 
     ...filters.artists.map((a) => ({ id: `a:${a}`, label: a, remove: () => onFilters({ ...filters, artists: filters.artists.filter((x) => x !== a) }) })),
     ...filters.genres.map((g) => ({ id: `g:${g}`, label: g, remove: () => onFilters({ ...filters, genres: filters.genres.filter((x) => x !== g) }) })),
     ...filters.sources.map((s) => ({ id: `s:${s}`, label: labels.get(s) ?? s, remove: () => onFilters({ ...filters, sources: filters.sources.filter((x) => x !== s) }) })),
-    ...(yearLabel(filters) ? [{ id: 'y', label: yearLabel(filters)!, remove: () => onFilters({ ...filters, yearFrom: null, yearTo: null }) }] : []),
+    ...(years ? [{ id: 'y', label: years, remove: () => onFilters({ ...filters, yearFrom: null, yearTo: null }) }] : []),
     ...(filters.onlyTopStars ? [{ id: 's', label: '★★★', remove: () => onFilters({ ...filters, onlyTopStars: false }) }] : [])
   ]
   if (!selected) return null
   if (selected.key == null || selected.bpm == null)
-    return <div className="matches-msg">Questo brano non ha chiave o BPM nei tag: analizzalo in Serato.</div>
+    return <div className="matches-msg">{t.missingTags}</div>
   return (
     <div className="matches">
       <h3 className="matches-title">
-        {mode === 'acappella' ? 'Acappella' : 'Strumentali'} compatibili ({narrowed ? `${shown.length} di ${matches.length}` : matches.length})
+        {mode === 'acappella' ? t.matchingAcappellas : t.matchingInstrumentals} ({narrowed ? t.countOf(shown.length, matches.length) : matches.length})
       </h3>
       <p className="matches-help">
-        {mode === 'acappella'
-          ? `Strumentale di «${selected.title}» + acappella del brano in lista`
-          : `Acappella di «${selected.title}» + strumentale del brano in lista`}
+        {mode === 'acappella' ? t.helpAcappella(selected.title) : t.helpInstrumental(selected.title)}
       </p>
       <div className="match-toolbar">
       <div className="match-search">
@@ -119,8 +122,8 @@ export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, 
         <input
           ref={inputRef}
           value={query}
-          placeholder="Cerca nei compatibili…"
-          aria-label="Cerca nei compatibili"
+          placeholder={`${t.searchMatches}…`}
+          aria-label={t.searchMatches}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && query) {
@@ -130,7 +133,7 @@ export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, 
           }}
         />
         {query && (
-          <button className="match-search-clear" onClick={() => onQuery('')} aria-label="Svuota ricerca">
+          <button className="match-search-clear" onClick={() => onQuery('')} aria-label={t.clearSearch}>
             ✕
           </button>
         )}
@@ -144,13 +147,12 @@ export function MatchList({ filters, onFilters, query, onQuery, inputRef, mode, 
           ))}
         </div>
       )}
-      {matches.length === 0 && <div className="matches-msg">Nessun brano compatibile con la tolleranza attuale.</div>}
+      {matches.length === 0 && <div className="matches-msg">{t.noMatches}</div>}
       {matches.length > 0 && shown.length === 0 && (
         <div className="matches-msg">
-          {query.trim() ? `Nessun compatibile corrisponde a «${query.trim()}»` : 'Nessun compatibile corrisponde ai filtri'}
-          {query.trim() && activeFilterCount(filters) > 0 && ' con i filtri attivi'}{' '}
+          {query.trim() ? t.noMatchForQuery(query.trim(), activeFilterCount(filters) > 0) : t.noMatchForFilters}{' '}
           {activeFilterCount(filters) > 0 && (
-            <button className="fp-reset" onClick={() => onFilters(emptyFilters)}>Azzera filtri</button>
+            <button className="fp-reset" onClick={() => onFilters(emptyFilters)}>{t.resetFilters}</button>
           )}
         </div>
       )}

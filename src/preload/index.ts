@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ExportResult, LibraryResult, ScanProgress, Source } from '../shared/types'
+import type { Lang } from '../shared/i18n'
+import type { AddSourceError, ExportResult, LibraryResult, ScanProgress, Source } from '../shared/types'
 
 // Canali duplicati da src/main/ipc.ts (il preload sandboxed non può importare moduli locali a runtime).
 const api = {
   getSources: (): Promise<(Source & { available: boolean })[]> => ipcRenderer.invoke('tm:get-sources'),
-  addSource: (): Promise<{ source?: Source; error?: string }> => ipcRenderer.invoke('tm:add-source'),
+  addSource: (lang: Lang): Promise<{ source?: Source; error?: AddSourceError }> => ipcRenderer.invoke('tm:add-source', lang),
   removeSource: (id: string): Promise<void> => ipcRenderer.invoke('tm:remove-source', id),
   setSourceEnabled: (id: string, enabled: boolean): Promise<void> => ipcRenderer.invoke('tm:set-source-enabled', id, enabled),
   getCachedLibrary: (): Promise<LibraryResult> => ipcRenderer.invoke('tm:get-cached-library'),

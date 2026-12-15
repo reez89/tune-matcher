@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { CamelotKey, Track } from '@shared/types'
+import { useT } from '../hooks/useLang'
 import { KeyChip } from './KeyChip'
 import { PlayButton } from './PlayButton'
 import { SourceDot } from './SourceDot'
@@ -21,14 +22,15 @@ interface Props {
 }
 
 const ROW_H = 30
-const COLS: { by: SortBy; label: string; cls: string }[] = [
-  { by: 'title', label: 'Titolo', cls: 'c-title' },
-  { by: 'artist', label: 'Artista', cls: 'c-artist' },
-  { by: 'bpm', label: 'BPM', cls: 'c-bpm' },
-  { by: 'key', label: 'Chiave', cls: 'c-key' }
+const COLS: { by: SortBy; label: 'colTitle' | 'colArtist' | 'colBpm' | 'colKey'; cls: string }[] = [
+  { by: 'title', label: 'colTitle', cls: 'c-title' },
+  { by: 'artist', label: 'colArtist', cls: 'c-artist' },
+  { by: 'bpm', label: 'colBpm', cls: 'c-bpm' },
+  { by: 'key', label: 'colKey', cls: 'c-key' }
 ]
 
 export function LibraryTable(p: Props): JSX.Element {
+  const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
   const virt = useVirtualizer({
     count: p.rows.length,
@@ -57,7 +59,7 @@ export function LibraryTable(p: Props): JSX.Element {
       {p.keyFilter && (
         <div className="lib-filter">
           <button className="filter-chip" onClick={p.onClearKeyFilter}>
-            Filtro: <KeyChip keyName={p.keyFilter} /> ✕
+            {t.keyFilter} <KeyChip keyName={p.keyFilter} /> ✕
           </button>
         </div>
       )}
@@ -66,41 +68,41 @@ export function LibraryTable(p: Props): JSX.Element {
           <span className="c-play" />
           {COLS.map((c) => (
             <button key={c.by} className={`${c.cls} lib-th`} onClick={() => p.onSort(c.by)}>
-              {c.label}
+              {t[c.label]}
               {p.sortBy === c.by && <span className="sort-ind">{p.sortDir === 'asc' ? '▲' : '▼'}</span>}
             </button>
           ))}
         </div>
         {p.loading ? (
           <div className="lib-loading">
-            <div>{p.loading.total > 0 ? `Analisi della libreria… ${p.loading.done}/${p.loading.total}` : 'Ricerca dei file…'}</div>
+            <div>{p.loading.total > 0 ? `${t.loadingLibrary} ${p.loading.done}/${p.loading.total}` : t.findingFiles}</div>
             <div className="lib-loading-bar">
               <div style={{ width: p.loading.total > 0 ? `${(p.loading.done / p.loading.total) * 100}%` : '0%' }} />
             </div>
             <div className="muted lib-loading-note">
-              La prima analisi di una libreria grande può richiedere alcuni minuti; le successive saranno immediate.
+              {t.firstScanNote}
             </div>
           </div>
         ) : p.rows.length === 0 ? (
-          <div className="lib-empty">Nessun brano trovato</div>
+          <div className="lib-empty">{t.noTracksFound}</div>
         ) : (
           <div style={{ height: virt.getTotalSize(), position: 'relative' }}>
             {virt.getVirtualItems().map((v) => {
-              const t = p.rows[v.index]
+              const r = p.rows[v.index]
               return (
                 <div
-                  key={t.id}
-                  className={`lib-row${t.id === p.selectedId ? ' selected' : ''}`}
+                  key={r.id}
+                  className={`lib-row${r.id === p.selectedId ? ' selected' : ''}`}
                   style={{ transform: `translateY(${v.start}px)`, height: ROW_H }}
-                  onClick={() => p.onSelect(t.id)}
-                  onDoubleClick={() => p.onAdd(t.id)}
+                  onClick={() => p.onSelect(r.id)}
+                  onDoubleClick={() => p.onAdd(r.id)}
                 >
-                  <span className="c-play cell"><PlayButton id={t.id} /></span>
-                  <span className="c-title cell"><SourceDot id={t.sourceId} />{t.title || '—'}</span>
-                  <span className="c-artist cell muted">{t.artist || '—'}</span>
-                  <span className="c-bpm cell">{formatBpm(t.bpm)}</span>
+                  <span className="c-play cell"><PlayButton id={r.id} /></span>
+                  <span className="c-title cell"><SourceDot id={r.sourceId} />{r.title || '—'}</span>
+                  <span className="c-artist cell muted">{r.artist || '—'}</span>
+                  <span className="c-bpm cell">{formatBpm(r.bpm)}</span>
                   <span className="c-key cell">
-                    <KeyChip keyName={t.key} />
+                    <KeyChip keyName={r.key} />
                   </span>
                 </div>
               )
@@ -109,7 +111,7 @@ export function LibraryTable(p: Props): JSX.Element {
         )}
       </div>
       <div className="lib-count">
-        {p.rows.length} brani{p.rows.length !== p.total ? ` di ${p.total}` : ''}
+        {p.rows.length !== p.total ? t.trackCountOf(p.rows.length, p.total) : t.trackCount(p.total)}
       </div>
     </div>
   )

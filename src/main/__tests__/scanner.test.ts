@@ -150,7 +150,7 @@ describe('m4p / m4a', () => {
     writeFileSync(join(dir, 'bought.m4p'), 'x')
     const res = await scanFolder(dir)
     expect(res.tracks).toHaveLength(0)
-    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: expect.stringContaining('protetto da DRM'), sourceId: '' }])
+    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: 'drm', sourceId: '' }])
   })
   it('keyFromNative finds Serato initialkey case-insensitively', () => {
     expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:INITIALKEY', value: ' 8A ' }] })).toBe('8A')

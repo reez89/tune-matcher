@@ -4,7 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { createLibrary, FORMAT_VERSION, type LibraryDeps } from '../library'
 import type { RawTags } from '../scanner'
-import type { LibraryState } from '@shared/types'
+import type { AddSourceError, LibraryState } from '@shared/types'
 
 let dir: string
 let ud: string
@@ -34,8 +34,8 @@ function lib(extra: Partial<LibraryDeps> = {}) {
 }
 
 const paths = (s: LibraryState): string[] => s.library.tracks.map((t) => t.path).sort()
-const added = (r: LibraryState | { error: string }): LibraryState => {
-  if ('error' in r) throw new Error(r.error)
+const added = (r: LibraryState | { error: AddSourceError }): LibraryState => {
+  if ('error' in r) throw new Error(r.error.code)
   return r
 }
 

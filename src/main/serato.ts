@@ -20,11 +20,21 @@ export function sanitizeCrateName(n: string): string {
   return s
 }
 
+/** Destinazione su cui non è sicuro scrivere (fuori dalla cartella prevista, symlink, non un file). */
+class UnsafeTargetError extends Error {}
+
+const errorResult = (crates: string[], e: unknown): ExportResult => ({
+  status: 'error',
+  crates,
+  code: e instanceof UnsafeTargetError ? 'unsafeTarget' : 'failed',
+  detail: e instanceof Error ? e.message : String(e)
+})
+
 /** Il percorso risolto deve stare dentro `base` (difesa in profondità contro il path traversal). */
 export function assertInside(base: string, file: string): void {
   const rel = relative(base, file)
   if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) {
-    throw new Error('Percorso di destinazione non valido')
+    throw new UnsafeTargetError(file)
   }
 }
 
@@ -74,9 +84,9 @@ const exists = (p: string): Promise<boolean> =>
 async function assertSafeTarget(file: string): Promise<void> {
   const dir = dirname(file)
   const d = await fs.lstat(dir).catch(() => null)
-  if (d && (d.isSymbolicLink() || !d.isDirectory())) throw new Error('Cartella di destinazione non sicura')
+  if (d && (d.isSymbolicLink() || !d.isDirectory())) throw new UnsafeTargetError(dir)
   const f = await fs.lstat(file).catch(() => null)
-  if (f && !f.isFile()) throw new Error('Il file di destinazione non è un file regolare')
+  if (f && !f.isFile()) throw new UnsafeTargetError(file)
 }
 
 async function writeAtomic(file: string, data: Buffer | string): Promise<void> {
@@ -111,7 +121,7 @@ export async function exportPlaylist(
   home: string = homedir()
 ): Promise<ExportResult> {
   if (tracks.length === 0) {
-    return { status: 'error', crates: [], message: 'La playlist è vuota' }
+    return { status: 'error', crates: [], code: 'empty' }
   }
   const safeName = sanitizeCrateName(name)
   const plans = planCrates(tracks.map((t) => t.path), home)
@@ -125,7 +135,7 @@ export async function exportPlaylist(
     plans.forEach((p, i) => assertInside(join(p.seratoDir, 'Subcrates'), targets[i].file))
     assertInside(m3uBase, m3uPath)
   } catch (e) {
-    return { status: 'error', crates: [], message: (e as Error).message }
+    return errorResult([], e)
   }
 
   if (!overwrite) {
@@ -136,8 +146,7 @@ export async function exportPlaylist(
       return {
         status: 'conflict',
         crates: existing,
-        ...(m3uExists ? { m3u: m3uPath } : {}),
-        message: 'Esiste già un file con questo nome'
+        ...(m3uExists ? { m3u: m3uPath } : {})
       }
     }
   }
@@ -150,7 +159,7 @@ export async function exportPlaylist(
     }
     await writeAtomic(m3uPath, buildM3u(tracks))
   } catch (e) {
-    return { status: 'error', crates: written, message: (e as Error).message }
+    return errorResult(written, e)
   }
   return { status: 'ok', crates: written, m3u: m3uPath }
 }
