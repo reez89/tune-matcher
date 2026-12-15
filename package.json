@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:win": "npm run build && electron-builder --win --publish never",
+    "build:mac": "npm run build && electron-builder --mac --publish never",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run"
@@ -20,6 +22,7 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "node-id3": "^0.2.9",
     "typescript": "^7.0.2",
@@ -44,5 +47,20 @@
   "bugs": {
     "url": "https://github.com/reez89/tune-matcher/issues"
   },
-  "homepage": "https://github.com/reez89/tune-matcher#readme"
+  "homepage": "https://github.com/reez89/tune-matcher#readme",
+  "build": {
+    "appId": "io.github.reez89.tune-matcher",
+    "productName": "Tune Matcher",
+    "files": [
+      "out/**/*"
+    ],
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.music"
+    }
+  }
 }

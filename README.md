@@ -52,6 +52,17 @@ The first scan of a large library can take a few minutes; later ones only read n
 
 Tracks with no BPM or key in their tags appear in the library but are never suggested. Analyse them in Serato first.
 
+### Build an installer
+
+After `npm install`, run the command for the system you are on. The result goes in `dist`.
+
+| System | Command | Result |
+|---|---|---|
+| Windows | `npm run build:win` | `.exe` installer |
+| macOS | `npm run build:mac` | `.dmg` for your Mac's processor (Apple silicon or Intel) |
+
+The Mac version can only be built on a Mac. The installers are not signed with a developer certificate, so Windows or macOS may show a warning when you open them on another computer.
+
 ## How matches are scored
 
 | Stars | Key | Example from 8A |
