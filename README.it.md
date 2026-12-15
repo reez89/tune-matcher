@@ -2,11 +2,11 @@
 
 [English](README.md) · **Italiano**
 
-App desktop per macOS pensata per i DJ che fanno mashup. Scegli un brano dalla tua musica e Tune Matcher elenca quelli adatti per chiave e tempo, poi esporta la playlist come crate Serato.
+App desktop per macOS e Windows pensata per i DJ che fanno mashup. Scegli un brano dalla tua musica e Tune Matcher elenca quelli adatti per chiave e tempo, poi esporta la playlist come crate Serato.
 
 Legge BPM e chiave che Serato (o un altro programma di analisi) ha già salvato nei tag dei file. Non analizza l'audio.
 
-> **Stato:** versione iniziale (0.1). Solo macOS.
+> **Stato:** versione iniziale (0.1). Funziona su macOS e Windows. Su Windows l'esportazione delle crate è nuova e non è ancora stata controllata in Serato.
 
 ## Funzioni
 
@@ -23,7 +23,9 @@ Formati supportati: mp3, m4a, aac, flac, aiff, wav.
 
 ## Come iniziare
 
-Servono macOS e [Node.js](https://nodejs.org) 22.12 o successivo. Non c'è ancora una versione già pronta da scaricare.
+Servono macOS o Windows e [Node.js](https://nodejs.org) 22.12 o successivo. Non c'è ancora una versione già pronta da scaricare.
+
+Su macOS:
 
 ```sh
 git clone https://github.com/reez89/tune-matcher.git
@@ -31,7 +33,20 @@ cd tune-matcher
 ./start.sh
 ```
 
-La prima volta lo script installa le dipendenze, poi compila e apre l'app. La prima scansione di una libreria grande può richiedere qualche minuto; le successive leggono solo i file nuovi o modificati.
+La prima volta lo script installa le dipendenze, poi compila e apre l'app.
+
+Su Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/reez89/tune-matcher.git
+cd tune-matcher
+npm install
+npm run preview
+```
+
+L'ultimo comando compila e apre l'app; dalla volta dopo basta quello.
+
+La prima scansione di una libreria grande può richiedere qualche minuto; le successive leggono solo i file nuovi o modificati.
 
 I brani senza BPM o chiave nei tag compaiono nella libreria ma non vengono mai suggeriti. Analizzali prima in Serato.
 
@@ -49,8 +64,8 @@ Anche il tempo deve rientrare nella tolleranza che scegli: da ±2% a ±10%, 6% s
 
 I tuoi file audio non vengono mai modificati. L'esportazione di una playlist crea:
 
-- una crate in `_Serato_/Subcrates`, sul disco esterno che contiene i brani oppure in `~/Music` per tutti gli altri
-- un file `.m3u` in `~/Music/Tune Matcher`
+- una crate in `_Serato_/Subcrates`: nella radice del disco per i brani su un disco esterno o secondario, nella cartella `Music` del tuo utente per tutti gli altri
+- un file `.m3u` in `Music/Tune Matcher`
 
 I file esistenti vengono sostituiti solo se confermi. Chiudi Serato prima di esportare e **fai prima un backup della cartella `_Serato_`**.
 

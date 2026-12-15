@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { Track } from '@shared/types'
-import { encodeCrate, planCrates, sanitizeCrateName, exportPlaylist } from '../serato'
+import { encodeCrate, planCrates, sanitizeCrateName, exportPlaylist, hasSeratoProcess } from '../serato'
 
 /** Decoder di test: rilegge una crate e restituisce versione e percorsi. */
 function decodeCrate(buf: Buffer): { version: string; paths: string[] } {
@@ -79,6 +79,29 @@ describe('planCrates', () => {
   })
 })
 
+describe('planCrates on Windows', () => {
+  it('drops the drive letter, uses forward slashes and groups by drive', () => {
+    const plan = planCrates(
+      ['D:\\DJ\\House\\a.mp3', 'C:\\Users\\me\\Music\\b.mp3', 'd:\\c.mp3', 'c:\\Tracks\\d.mp3'],
+      'C:\\Users\\me'
+    )
+    expect(plan).toEqual([
+      { seratoDir: 'D:\\_Serato_', entries: ['DJ/House/a.mp3', 'c.mp3'] },
+      { seratoDir: 'C:\\Users\\me\\Music\\_Serato_', entries: ['Users/me/Music/b.mp3', 'Tracks/d.mp3'] }
+    ])
+  })
+})
+
+describe('hasSeratoProcess', () => {
+  it('finds Serato DJ in the tasklist output', () => {
+    expect(hasSeratoProcess('"explorer.exe","1","Console","1","9 K"\r\n"Serato DJ Pro.exe","42","Console","1","9 K"\r\n')).toBe(true)
+  })
+  it('ignores other programs', () => {
+    expect(hasSeratoProcess('"explorer.exe","1","Console","1","9 K"\r\n')).toBe(false)
+    expect(hasSeratoProcess('"My Serato DJ notes.exe","1","Console","1","9 K"\r\n')).toBe(false)
+  })
+})
+
 describe('exportPlaylist', () => {
   const crateFile = (n: string): string => join(home, 'Music', '_Serato_', 'Subcrates', `${n}.crate`)
   let tracks: Track[]
@@ -91,7 +114,7 @@ describe('exportPlaylist', () => {
     expect(res.status).toBe('ok')
     expect(res.crates).toEqual([crateFile('Mix1')])
     const dec = decodeCrate(readFileSync(crateFile('Mix1')))
-    expect(dec.paths).toEqual(tracks.map((t) => t.path.slice(1)))
+    expect(dec.paths).toEqual(tracks.map((t) => t.path.replace(/^([a-z]:)?[\\/]/i, '').replaceAll('\\', '/')))
     const m3u = readFileSync(res.m3u!, 'utf8')
     expect(res.m3u).toBe(join(home, 'Music', 'Tune Matcher', 'Mix1.m3u'))
     expect(m3u).toBe(

@@ -120,7 +120,7 @@ describe('e2e: export', () => {
 
     expect(existsSync(crate())).toBe(true)
     const paths = decodeCratePaths(readFileSync(crate()))
-    expect(paths).toEqual(tracks.map((t) => t.path.replace(/^\/+/, '')))
+    expect(paths).toEqual(tracks.map((t) => t.path.replace(/^([a-z]:)?[\\/]+/i, '').replaceAll('\\', '/')))
     expect(paths.every((p) => !p.startsWith('/'))).toBe(true)
 
     const lines = readFileSync(m3uPath(), 'utf8').split('\n')

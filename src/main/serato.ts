@@ -2,7 +2,7 @@ import { promises as fs } from 'fs'
 import { execFile } from 'child_process'
 import { homedir } from 'os'
 import { randomBytes } from 'crypto'
-import { dirname, join, relative, isAbsolute, sep } from 'path'
+import { dirname, join, posix, relative, isAbsolute, sep, win32 } from 'path'
 import type { ExportResult, Track } from '@shared/types'
 
 const CRATE_VERSION = '1.0/Serato ScratchLive Crate'
@@ -62,13 +62,30 @@ export interface CratePlan {
   entries: string[]
 }
 
-/** Raggruppa per volume (ordine di prima comparsa). Entry nello stesso ordine di input. */
+const WIN_PATH = /^([a-z]):[\\/]+(.+)$/i
+
+/** Volume di un brano e percorso relativo al volume; `root` null = disco di sistema. */
+function splitVolume(p: string, home: string): { root: string | null; entry: string } {
+  const win = WIN_PATH.exec(p)
+  if (win) {
+    const drive = win[1].toUpperCase()
+    const isHomeDrive = home.slice(0, 2).toUpperCase() === `${drive}:`
+    return { root: isHomeDrive ? null : `${drive}:\\`, entry: win[2].replace(/\\/g, '/') }
+  }
+  const mac = /^\/Volumes\/(?!\.{1,2}\/)([^/]+)\/(.+)$/.exec(p)
+  return mac ? { root: `/Volumes/${mac[1]}`, entry: mac[2] } : { root: null, entry: p.replace(/^\/+/, '') }
+}
+
+/**
+ * Raggruppa per volume (ordine di prima comparsa). Entry nello stesso ordine di input.
+ * Nelle crate i percorsi sono relativi al volume e con `/`, anche su Windows (niente lettera del disco).
+ */
 export function planCrates(absPaths: string[], home: string): CratePlan[] {
+  const paths = WIN_PATH.test(home) ? win32 : posix
   const groups = new Map<string, CratePlan>()
   for (const p of absPaths) {
-    const m = /^\/Volumes\/(?!\.{1,2}\/)([^/]+)\/(.+)$/.exec(p)
-    const seratoDir = m ? `/Volumes/${m[1]}/_Serato_` : join(home, 'Music', '_Serato_')
-    const entry = m ? m[2] : p.replace(/^\/+/, '')
+    const { root, entry } = splitVolume(p, home)
+    const seratoDir = root ? paths.join(root, '_Serato_') : paths.join(home, 'Music', '_Serato_')
     let g = groups.get(seratoDir)
     if (!g) groups.set(seratoDir, (g = { seratoDir, entries: [] }))
     g.entries.push(entry)
@@ -164,8 +181,16 @@ export async function exportPlaylist(
   return { status: 'ok', crates: written, m3u: m3uPath }
 }
 
+/** Cerca Serato DJ (Pro, Lite) nell'output CSV di `tasklist`. */
+export const hasSeratoProcess = (tasklistCsv: string): boolean => /^"Serato DJ/im.test(tasklistCsv)
+
 export function isSeratoRunning(): Promise<boolean> {
   return new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      const tasklist = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tasklist.exe')
+      execFile(tasklist, ['/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) => resolve(!err && hasSeratoProcess(stdout)))
+      return
+    }
     execFile('pgrep', ['-if', 'Serato DJ'], (err) => resolve(!err))
   })
 }
