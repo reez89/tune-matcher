@@ -26,14 +26,15 @@ export async function bootLibrary(deps: BootDeps): Promise<void> {
     deps.onError(msg(e))
   }
   deps.onSources(sources)
+  const hasEnabledSources = sources.some((s) => s.enabled)
   if (sources.length > 0) {
     try {
       const snap = await deps.getCachedLibrary()
-      if (snap.tracks.length > 0) deps.onSnapshot(snap)
+      if (snap.tracks.length > 0 || !hasEnabledSources) deps.onSnapshot(snap)
     } catch {
-      /* nessuno snapshot: si parte con la scansione */
+      if (!hasEnabledSources) deps.onSnapshot({ tracks: [], skipped: [], sources: [] })
     }
   }
   deps.onBooted()
-  if (sources.some((s) => s.enabled)) void deps.run().catch((e) => deps.onError(msg(e)))
+  if (hasEnabledSources) void deps.run().catch((e) => deps.onError(msg(e)))
 }
