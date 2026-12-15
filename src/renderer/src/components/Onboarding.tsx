@@ -1,17 +1,22 @@
+import { useT } from '../hooks/useLang'
+import { LangSelect } from './LangSelect'
+
 export function Onboarding({ onChoose, error, onUseAppleMusic }: { onChoose: () => void; error?: string | null; onUseAppleMusic?: (() => void) | null }): JSX.Element {
+  const t = useT()
   return (
     <div className="onboarding">
-      <h1>Scegli la cartella della tua musica</h1>
-      <p>Leggiamo chiave e BPM dai tag di Serato. Nessun file viene modificato.</p>
+      <h1>{t.onboardingTitle}</h1>
+      <p>{t.onboardingText}</p>
       <button className="btn btn-primary" onClick={onChoose}>
-        Aggiungi cartella
+        {t.addFolder}
       </button>
       {onUseAppleMusic && (
         <button className="btn" onClick={onUseAppleMusic}>
-          Usa la libreria Musica
+          {t.useAppleMusic}
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      <LangSelect />
     </div>
   )
 }

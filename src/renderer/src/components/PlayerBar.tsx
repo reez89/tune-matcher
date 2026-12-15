@@ -1,10 +1,12 @@
 import { useRef } from 'react'
 import type { Track } from '@shared/types'
+import { useT } from '../hooks/useLang'
 import { usePlayerCtx } from '../hooks/usePlayer'
 import { formatTime, seekFromPointer } from '../lib/player'
 import { KeyChip } from './KeyChip'
 
 export function PlayerBar({ track }: { track: Track | null }): JSX.Element {
+  const t = useT()
   const p = usePlayerCtx()
   const barRef = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
@@ -23,17 +25,17 @@ export function PlayerBar({ track }: { track: Track | null }): JSX.Element {
         className="play-main"
         disabled={!has}
         onClick={() => p.currentId && p.toggle(p.currentId)}
-        aria-label={p.playing ? 'Pausa' : 'Riproduci'}
+        aria-label={p.playing ? t.pause : t.play}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
           {p.playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l11-6.5z" />}
         </svg>
       </button>
-      <button className="skip-btn" disabled={!has} onClick={() => p.skip(-10)} title="Indietro di 10s (Shift+←)">⟲10</button>
-      <button className="skip-btn" disabled={!has} onClick={() => p.skip(10)} title="Avanti di 10s (Shift+→)">10⟳</button>
+      <button className="skip-btn" disabled={!has} onClick={() => p.skip(-10)} title={t.back10}>⟲10</button>
+      <button className="skip-btn" disabled={!has} onClick={() => p.skip(10)} title={t.forward10}>10⟳</button>
       <div className="pb-info">
         {p.error ? (
-          <span className="error">{p.error}</span>
+          <span className="error">{t.playbackError}</span>
         ) : track ? (
           <>
             <span className="pb-text">
@@ -43,7 +45,7 @@ export function PlayerBar({ track }: { track: Track | null }): JSX.Element {
             <KeyChip keyName={track.key} />
           </>
         ) : (
-          <span className="muted">Premi ▶ su un brano per ascoltarlo</span>
+          <span className="muted">{t.playerHint}</span>
         )}
       </div>
       <span className="pb-time">{formatTime(p.position)}</span>
@@ -51,7 +53,7 @@ export function PlayerBar({ track }: { track: Track | null }): JSX.Element {
         ref={barRef}
         className={`pb-bar${has ? '' : ' disabled'}`}
         role="slider"
-        aria-label="Posizione"
+        aria-label={t.position}
         aria-valuemin={0}
         aria-valuemax={Math.round(dur)}
         aria-valuenow={Math.round(p.position)}
@@ -77,8 +79,8 @@ export function PlayerBar({ track }: { track: Track | null }): JSX.Element {
         step={0.02}
         value={p.volume}
         onChange={(e) => p.setVolume(Number(e.target.value))}
-        aria-label="Volume"
-        title="Volume"
+        aria-label={t.volume}
+        title={t.volume}
       />
     </footer>
   )

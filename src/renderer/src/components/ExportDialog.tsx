@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ExportResult } from '@shared/types'
+import { useT } from '../hooks/useLang'
+import { exportErrorText } from '../lib/messages'
 
 type Phase = 'form' | 'busy' | 'conflict' | 'done'
 
-export function ExportDialog({ initialName, ids, onClose }: { initialName: string; ids: string[]; onClose: () => void }): JSX.Element {
+export function ExportDialog({ initialName, ids, missing, onClose }: { initialName: string; ids: string[]; missing: number; onClose: () => void }): JSX.Element {
+  const t = useT()
   const [name, setName] = useState(initialName)
   const [phase, setPhase] = useState<Phase>('form')
   const [result, setResult] = useState<ExportResult | null>(null)
@@ -22,7 +25,7 @@ export function ExportDialog({ initialName, ids, onClose }: { initialName: strin
       setResult(r)
       setPhase(r.status === 'conflict' ? 'conflict' : 'done')
     } catch (e) {
-      setResult({ status: 'error', crates: [], message: e instanceof Error ? e.message : String(e) })
+      setResult({ status: 'error', crates: [], code: 'failed', detail: e instanceof Error ? e.message : String(e) })
       setPhase('done')
     }
   }
@@ -41,15 +44,18 @@ export function ExportDialog({ initialName, ids, onClose }: { initialName: strin
   const ok = phase === 'done' && result?.status === 'ok'
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" ref={ref} role="dialog" aria-modal="true" aria-label="Esporta in Serato" onKeyDown={onKeyDown}>
-        <h2>Esporta in Serato</h2>
+      <div className="modal" ref={ref} role="dialog" aria-modal="true" aria-label={t.exportToSerato} onKeyDown={onKeyDown}>
+        <h2>{t.exportToSerato}</h2>
         {phase !== 'done' && (
           <>
             {serato && (
-              <div className="warn">Serato è aperto: chiudilo prima di esportare, altrimenti potrebbe sovrascrivere la crate.</div>
+              <div className="warn">{t.seratoRunning}</div>
+            )}
+            {missing > 0 && (
+              <div className="warn">{t.exportMissing(missing, ids.length)}</div>
             )}
             <label className="field">
-              <span className="muted">Nome della crate</span>
+              <span className="muted">{t.crateName}</span>
               <input
                 className="search"
                 style={{ maxWidth: 'none', margin: 0 }}
@@ -59,33 +65,33 @@ export function ExportDialog({ initialName, ids, onClose }: { initialName: strin
                 onKeyDown={(e) => e.key === 'Enter' && phase === 'form' && name.trim() && void run(false)}
               />
             </label>
-            {phase === 'conflict' && <div className="warn">Esiste già una crate con questo nome</div>}
+            {phase === 'conflict' && <div className="warn">{t.fileExists}</div>}
           </>
         )}
         {ok && (
           <div>
-            <p>Playlist esportata ({ids.length} brani).</p>
+            <p>{t.exported(ids.length)}</p>
             <ul className="paths">
               {result!.crates.map((c) => <li key={c} className="mono">{c}</li>)}
               {result!.m3u && <li className="mono">{result!.m3u}</li>}
             </ul>
-            <p className="muted">Riavvia Serato per vederla tra le crate.</p>
+            <p className="muted">{t.restartSerato}</p>
           </div>
         )}
-        {phase === 'done' && !ok && <div className="error">{result?.message ?? 'Esportazione non riuscita'}</div>}
+        {phase === 'done' && !ok && <div className="error">{exportErrorText(result ?? {}, t)}</div>}
         <div className="modal-actions">
           {phase === 'conflict' ? (
             <>
-              <button className="btn" onClick={() => setPhase('form')}>Cambia nome</button>
-              <button className="btn btn-primary" onClick={() => void run(true)}>Sovrascrivi</button>
+              <button className="btn" onClick={() => setPhase('form')}>{t.changeName}</button>
+              <button className="btn btn-primary" onClick={() => void run(true)}>{t.overwrite}</button>
             </>
           ) : phase === 'done' ? (
-            <button className="btn btn-primary" onClick={onClose}>Chiudi</button>
+            <button className="btn btn-primary" onClick={onClose}>{t.close}</button>
           ) : (
             <>
-              <button className="btn" onClick={onClose}>Annulla</button>
+              <button className="btn" onClick={onClose}>{t.cancel}</button>
               <button className="btn btn-primary" disabled={phase === 'busy' || !name.trim()} onClick={() => void run(false)}>
-                {phase === 'busy' ? 'Esporto…' : 'Esporta'}
+                {phase === 'busy' ? t.exporting : t.export}
               </button>
             </>
           )}

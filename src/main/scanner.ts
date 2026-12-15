@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
-import type { ScanResult, Track } from '@shared/types'
+import { SKIP_DRM, SKIP_UNRECOGNIZED, type ScanResult, type Track } from '@shared/types'
 import { normalizeKey } from '@shared/camelot'
 
 export interface CacheEntry {
@@ -12,7 +12,6 @@ export interface CacheEntry {
 export type ScanCache = Record<string, CacheEntry>
 
 const EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.flac', '.aiff', '.aif', '.wav'])
-const DRM_REASON = 'protetto da DRM (acquisto iTunes pre-2009): non utilizzabile in Serato'
 const CONCURRENCY = 8
 const PROGRESS_INTERVAL_MS = 100
 
@@ -42,7 +41,6 @@ export interface ScanOptions {
   persistEveryNew?: number
 }
 
-const UNRECOGNIZED = 'formato audio non riconosciuto'
 const MIN_VERIFIED_SAMPLES = 4000 // ~4 frame MPEG consecutivi
 
 /**
@@ -63,7 +61,7 @@ export function keyFromNative(native: Record<string, { id: string; value: unknow
 
 /**
  * Parser di default: music-metadata (solo ESM → import dinamico, funziona anche dal main CJS).
- * Regola di scarto ("formato audio non riconosciuto"): il parse lancia, oppure non c'è alcuna
+ * Regola di scarto (SKIP_UNRECOGNIZED): il parse lancia, oppure non c'è alcuna
  * prova di audio (container, codec e sampleRate assenti), oppure — per i formati riconosciuti
  * solo per euristica di sync (MPEG/ADTS) e senza tag — un secondo parse completo non trova
  * almeno ~4 frame consecutivi con durata > 0 (i byte casuali spesso imitano un sync isolato).
@@ -73,13 +71,13 @@ export const defaultParser: TagParser = async (path) => {
   try {
     const meta = await parseFile(path, { duration: false, skipCovers: true })
     const f = meta.format
-    if (!f.container && !f.codec && !f.sampleRate) throw new Error(UNRECOGNIZED)
+    if (!f.container && !f.codec && !f.sampleRate) throw new Error(SKIP_UNRECOGNIZED)
     let durationSec = f.duration
     const heuristic = f.container === 'MPEG' || f.container?.startsWith('ADTS')
     if (heuristic && (f.tagTypes?.length ?? 0) === 0) {
       const full = (await parseFile(path, { duration: true, skipCovers: true })).format
       if (!full.sampleRate || !(full.duration && full.duration > 0) || (full.numberOfSamples ?? 0) < MIN_VERIFIED_SAMPLES) {
-        throw new Error(UNRECOGNIZED)
+        throw new Error(SKIP_UNRECOGNIZED)
       }
       durationSec = full.duration
     }
@@ -95,7 +93,7 @@ export const defaultParser: TagParser = async (path) => {
       album: meta.common.album
     }
   } catch {
-    throw new Error(UNRECOGNIZED)
+    throw new Error(SKIP_UNRECOGNIZED)
   }
 }
 
@@ -118,7 +116,7 @@ async function walk(
     const full = join(dir, entry.name)
     if (entry.isDirectory()) await walk(full, files, skipped, signal)
     else if (entry.isFile() && extname(entry.name).toLowerCase() === '.m4p') {
-      skipped.push({ path: full, reason: DRM_REASON })
+      skipped.push({ path: full, reason: SKIP_DRM })
     } else if (entry.isFile() && EXTENSIONS.has(extname(entry.name).toLowerCase())) files.push(full)
   }
 }

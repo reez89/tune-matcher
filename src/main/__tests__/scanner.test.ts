@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'fs'
+import { chmodSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'fs'
 import { randomBytes } from 'crypto'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -113,7 +113,7 @@ describe('scanFolder', () => {
       expect(res.tracks).toHaveLength(1)
       expect(res.skipped.some((s) => s.path === locked)).toBe(true)
     } finally {
-      rmSync(locked, { recursive: true, force: true })
+      chmodSync(locked, 0o700) // senza permessi macOS non la lascia cancellare
     }
   })
 })
@@ -150,7 +150,7 @@ describe('m4p / m4a', () => {
     writeFileSync(join(dir, 'bought.m4p'), 'x')
     const res = await scanFolder(dir)
     expect(res.tracks).toHaveLength(0)
-    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: expect.stringContaining('protetto da DRM'), sourceId: '' }])
+    expect(res.skipped).toEqual([{ path: join(dir, 'bought.m4p'), reason: 'drm', sourceId: '' }])
   })
   it('keyFromNative finds Serato initialkey case-insensitively', () => {
     expect(keyFromNative({ iTunes: [{ id: '----:com.apple.iTunes:INITIALKEY', value: ' 8A ' }] })).toBe('8A')

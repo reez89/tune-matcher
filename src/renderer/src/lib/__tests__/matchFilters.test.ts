@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MESSAGES } from '@shared/i18n'
 import type { Match } from '@shared/types'
 import { activeFilterCount, applyMatchFilters, emptyFilters, facetOptions, yearLabel } from '../matchFilters'
 
@@ -55,7 +56,9 @@ describe('matchFilters', () => {
     expect(facetOptions([]).yearMin).toBeNull()
   })
   it('yearLabel', () => {
-    expect(yearLabel({ ...emptyFilters, yearFrom: 2015, yearTo: 2020 })).toBe('2015–2020')
-    expect(yearLabel(emptyFilters)).toBeNull()
+    expect(yearLabel({ ...emptyFilters, yearFrom: 2015, yearTo: 2020 }, MESSAGES.en)).toBe('2015–2020')
+    expect(yearLabel({ ...emptyFilters, yearFrom: 2015 }, MESSAGES.en)).toBe('from 2015')
+    expect(yearLabel({ ...emptyFilters, yearTo: 2020 }, MESSAGES.de)).toBe('bis 2020')
+    expect(yearLabel(emptyFilters, MESSAGES.en)).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { basename, resolve, sep } from 'path'
-import type { LibraryResult, ScanResult, Source } from '@shared/types'
+import type { AddSourceError, LibraryResult, ScanResult, Source } from '@shared/types'
 
 export type SourceKind = Source['kind']
 
@@ -8,7 +8,7 @@ export const sourceIdFor = (path: string): string =>
   createHash('sha1').update(resolve(path)).digest('hex').slice(0, 12)
 
 export function labelFor(path: string, kind: SourceKind): string {
-  if (kind === 'appleMusic') return 'Libreria Musica'
+  if (kind === 'appleMusic') return 'Libreria Musica' // l'interfaccia mostra il nome tradotto in base a `kind`
   const m = /^\/Volumes\/([^/]+)(?:\/(.+))?$/.exec(resolve(path))
   if (m) return m[2] ? `${m[1]} · ${basename(m[2])}` : m[1]
   return basename(resolve(path)) || path
@@ -18,13 +18,14 @@ const withSep = (p: string): string => (p.endsWith(sep) ? p : p + sep)
 const isInside = (parent: string, child: string): boolean => withSep(child).startsWith(withSep(parent))
 
 /** Aggiunge una sorgente. Rifiuta duplicati e sorgenti annidate (dentro un'altra o che ne contengono una). */
-export function addSourceToList(list: Source[], path: string, kind: SourceKind): Source[] | { error: string } {
+export function addSourceToList(list: Source[], path: string, kind: SourceKind): Source[] | { error: AddSourceError } {
   const p = resolve(path)
   for (const s of list) {
     const e = resolve(s.path)
-    if (e === p) return { error: `La cartella è già nella libreria (“${s.label}”).` }
-    if (isInside(e, p)) return { error: `La cartella è già inclusa in “${s.label}”.` }
-    if (isInside(p, e)) return { error: `La cartella contiene “${s.label}”, già presente nella libreria: rimuovila prima.` }
+    const source = { kind: s.kind, label: s.label }
+    if (e === p) return { error: { code: 'duplicate', source } }
+    if (isInside(e, p)) return { error: { code: 'inside', source } }
+    if (isInside(p, e)) return { error: { code: 'contains', source } }
   }
   return [...list, { id: sourceIdFor(p), path: p, label: labelFor(p, kind), enabled: true, kind }]
 }

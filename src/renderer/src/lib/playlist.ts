@@ -33,8 +33,20 @@ export function formatTotal(sec: number): string {
 export const totalDuration = (tracks: Track[]): number =>
   tracks.reduce((acc, t) => acc + (t.durationSec ?? 0), 0)
 
+/** Brani della playlist presenti nella libreria, in ordine; `missing` = quelli di sorgenti disattivate o scollegate. */
+export function resolvePlaylist(ids: string[], byId: Map<string, Track>): { tracks: Track[]; missing: number } {
+  const tracks = ids.map((id) => byId.get(id)).filter((t): t is Track => !!t)
+  return { tracks, missing: ids.length - tracks.length }
+}
+
+export interface TransitionOptions { tolerance: number; energyBoost: boolean }
+
 /** Due brani consecutivi sono mixabili se chiave e BPM sono compatibili. */
-export function transitionCompatible(a: Track, b: Track, tolerance = 0.06): boolean {
+export function transitionCompatible(
+  a: Track,
+  b: Track,
+  { tolerance, energyBoost }: TransitionOptions = { tolerance: 0.06, energyBoost: false }
+): boolean {
   if (!a.key || !b.key || a.bpm == null || b.bpm == null) return false
-  return keyRelation(a.key, b.key, false) !== null && bpmFit(a.bpm, b.bpm, tolerance) !== null
+  return keyRelation(a.key, b.key, energyBoost) !== null && bpmFit(a.bpm, b.bpm, tolerance) !== null
 }

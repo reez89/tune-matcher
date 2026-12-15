@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import type { Source } from '@shared/types'
+import type { AddSourceError, Source } from '@shared/types'
 import { addSourceToList, migrateSources, labelFor, sourceIdFor } from '../sources'
 
-const ok = (r: Source[] | { error: string }): Source[] => {
-  if (!Array.isArray(r)) throw new Error(r.error)
+const ok = (r: Source[] | { error: AddSourceError }): Source[] => {
+  if (!Array.isArray(r)) throw new Error(r.error.code)
   return r
 }
 
@@ -33,14 +33,14 @@ describe('addSourceToList', () => {
     ])
   })
   it('rejects duplicates', () => {
-    expect(addSourceToList(base, '/Volumes/Disk/Music/', 'folder')).toHaveProperty('error')
+    expect(addSourceToList(base, '/Volumes/Disk/Music/', 'folder')).toEqual({ error: { code: 'duplicate', source: { kind: 'folder', label: base[0].label } } })
   })
   it('rejects a folder nested inside an existing source', () => {
     const r = addSourceToList(base, '/Volumes/Disk/Music/House', 'folder')
-    expect(r).toHaveProperty('error')
+    expect(r).toHaveProperty('error.code', 'inside')
   })
   it('rejects a folder that contains an existing source', () => {
-    expect(addSourceToList(base, '/Volumes/Disk', 'folder')).toHaveProperty('error')
+    expect(addSourceToList(base, '/Volumes/Disk', 'folder')).toHaveProperty('error.code', 'contains')
   })
   it('does not confuse sibling folders sharing a prefix', () => {
     expect(ok(addSourceToList(base, '/Volumes/Disk/Music2', 'folder'))).toHaveLength(2)

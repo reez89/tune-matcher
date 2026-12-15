@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { CamelotKey, MatchMode } from '@shared/types'
 import { keyRelation } from '@shared/camelot'
+import { useT } from '../hooks/useLang'
 import { keyColor, musicalName } from '../lib/camelotColors'
 import { wheelSegments } from '../lib/wheel'
 
@@ -17,6 +18,7 @@ const C = 150
 const segments = wheelSegments(C, C, 145, 100, 96, 58)
 
 export function CamelotWheel({ selectedKey, selectedBpm, energyBoost, mode, activeFilter, onKeyClick }: Props): JSX.Element {
+  const t = useT()
   const ordered = useMemo(
     () => [...segments].sort((a, b) => Number(a.key === selectedKey) - Number(b.key === selectedKey)),
     [selectedKey]
@@ -28,7 +30,7 @@ export function CamelotWheel({ selectedKey, selectedBpm, energyBoost, mode, acti
     return rel ? 1 : 0.22
   }
   return (
-    <svg className="wheel" viewBox="0 0 300 300" role="group" aria-label="Ruota Camelot">
+    <svg className="wheel" viewBox="0 0 300 300" role="group" aria-label={t.wheel}>
       {ordered.map((s) => {
         const col = keyColor(s.key)
         const sel = s.key === selectedKey

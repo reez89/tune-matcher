@@ -1,7 +1,8 @@
 import { dialog, ipcMain, BrowserWindow } from 'electron'
 import { homedir } from 'os'
 import { resolve } from 'path'
-import type { ExportResult, Source, Track } from '@shared/types'
+import { isLang, MESSAGES } from '@shared/i18n'
+import type { AddSourceError, ExportResult, Source, Track } from '@shared/types'
 import type { Library } from './library'
 import { detectAppleMusicFolder } from './appleMusic'
 import { exportPlaylist, isSeratoRunning } from './serato'
@@ -36,9 +37,9 @@ export function registerIpc(trusted: TrustedOrigins, library: Library): void {
 
   ipcMain.handle(CHANNELS.getSources, guard(async () => (await library.state()).sources))
 
-  ipcMain.handle(CHANNELS.addSource, guard(async (event): Promise<{ source?: Source; error?: string }> => {
+  ipcMain.handle(CHANNELS.addSource, guard(async (event, lang: unknown): Promise<{ source?: Source; error?: AddSourceError }> => {
     const win = BrowserWindow.fromWebContents(event.sender)
-    const opts = { properties: ['openDirectory' as const], title: 'Aggiungi una cartella di musica' }
+    const opts = { properties: ['openDirectory' as const], title: MESSAGES[isLang(lang) ? lang : 'en'].addFolderTitle }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     if (res.canceled || res.filePaths.length === 0) return {}
     const r = await library.addSource(res.filePaths[0])
@@ -79,11 +80,11 @@ export function registerIpc(trusted: TrustedOrigins, library: Library): void {
         if (typeof overwrite !== 'boolean') throw new Error('Parametro overwrite non valido')
         const tracks = await Promise.all(ids.map((id) => library.activeTrack(id)))
         if (tracks.some((t) => !t)) {
-          return { status: 'error', crates: [], message: 'Brani non presenti nelle sorgenti attive' }
+          return { status: 'error', crates: [], code: 'inactive' }
         }
         return await exportPlaylist(playlistName, tracks as Track[], overwrite)
       } catch (e) {
-        return { status: 'error', crates: [], message: (e as Error).message }
+        return { status: 'error', crates: [], code: 'failed', detail: (e as Error).message }
       }
     })
   )
