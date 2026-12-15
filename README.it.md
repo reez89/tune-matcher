@@ -21,45 +21,31 @@ Legge BPM e chiave che Serato (o un altro programma di analisi) ha già salvato 
 
 Formati supportati: mp3, m4a, aac, flac, aiff, wav.
 
-## Come iniziare
+## Installazione
 
-Servono macOS o Windows e [Node.js](https://nodejs.org) 22.12 o successivo. Non c'è ancora una versione già pronta da scaricare.
+Scarica l'ultima versione dalla [pagina Releases](https://github.com/reez89/tune-matcher/releases/latest). Non serve installare altro.
 
-Su macOS:
+L'app è gratuita e non è firmata con un certificato a pagamento, quindi alla prima apertura il computer mostra un avviso. Scaricala solo dalla pagina qui sopra.
 
-```sh
-git clone https://github.com/reez89/tune-matcher.git
-cd tune-matcher
-./start.sh
-```
+**Windows**
 
-La prima volta lo script installa le dipendenze, poi compila e apre l'app.
+1. Scarica il file che finisce con `-Windows.exe` e aprilo.
+2. Se compare "PC protetto da Windows", clicca **Ulteriori informazioni** e poi **Esegui comunque**.
+3. L'app si installa e si apre da sola. La ritrovi nel menu Start.
 
-Su Windows, in PowerShell:
+**Mac** (Apple silicon o Intel)
 
-```powershell
-git clone https://github.com/reez89/tune-matcher.git
-cd tune-matcher
-npm install
-npm run preview
-```
+1. Scarica il file che finisce con `-Mac.dmg`, aprilo e trascina Tune Matcher in Applicazioni.
+2. Apri Tune Matcher da Applicazioni. macOS la blocca: chiudi il messaggio senza spostare l'app nel Cestino.
+3. Vai in **Impostazioni di Sistema → Privacy e sicurezza**, scorri in basso e clicca **Apri comunque** accanto a Tune Matcher, poi conferma.
 
-L'ultimo comando compila e apre l'app; dalla volta dopo basta quello.
+Serve solo la prima volta che apri ogni versione.
+
+## Primi passi
 
 La prima scansione di una libreria grande può richiedere qualche minuto; le successive leggono solo i file nuovi o modificati.
 
 I brani senza BPM o chiave nei tag compaiono nella libreria ma non vengono mai suggeriti. Analizzali prima in Serato.
-
-### Creare l'installer
-
-Dopo `npm install`, lancia il comando per il sistema che stai usando. Il risultato finisce in `dist`.
-
-| Sistema | Comando | Risultato |
-|---|---|---|
-| Windows | `npm run build:win` | installer `.exe` |
-| macOS | `npm run build:mac` | `.dmg` per il processore del tuo Mac (Apple silicon o Intel) |
-
-La versione per Mac si può creare solo su un Mac. Gli installer non sono firmati con un certificato da sviluppatore, quindi Windows o macOS possono mostrare un avviso quando li apri su un altro computer.
 
 ## Come vengono valutati i brani
 
@@ -94,13 +80,20 @@ Resta tutto sul tuo computer: l'app non ha funzioni online.
 
 ## Sviluppo
 
+Serve [Node.js](https://nodejs.org) 22.12 o successivo.
+
 ```sh
+git clone https://github.com/reez89/tune-matcher.git
+cd tune-matcher
 npm install
+npm run preview    # compila e apre l'app
 npm run dev        # app con hot reload
 npm test           # test (Vitest)
 npm run typecheck
 npm run build
 ```
+
+Su macOS `./start.sh` installa le dipendenze, compila e apre l'app in un colpo solo.
 
 Con `TM_DEBUG=1` il terminale mostra avvisi ed errori dell'interfaccia.
 
@@ -109,6 +102,14 @@ Con `TM_DEBUG=1` il terminale mostra avvisi ed errori dell'interfaccia.
 | `src/shared` | Compatibilità di chiave e tempo e traduzioni, senza dipendenze da Electron |
 | `src/main` | Libreria, scansione, esportazione delle crate |
 | `src/renderer` | Interfaccia React |
+
+### Installer e versioni
+
+`npm run build:win` (su Windows) e `npm run build:mac` (su un Mac) creano l'installer in `dist`.
+
+Per pubblicare una versione aggiorna `version` in `package.json` con `npm version <numero> --no-git-tag-version`, unisci la modifica a `main` e poi fai il push di un tag uguale, per esempio `v0.2.0`. GitHub crea i due installer, controlla che si aprano e li mette in una bozza di release, da provare e pubblicare a mano.
+
+### Contribuire
 
 Per aggiungere una lingua copia `src/shared/i18n/en.ts`, traducilo e registralo in `src/shared/i18n/index.ts`. `npm run typecheck` segnala le voci mancanti. Le correzioni di chi è madrelingua sono benvenute.
 

@@ -23,45 +23,31 @@ It reads the BPM and key that Serato (or another analyser) has already saved in 
 
 Supported formats: mp3, m4a, aac, flac, aiff, wav.
 
-## Getting started
+## Install
 
-You need macOS or Windows and [Node.js](https://nodejs.org) 22.12 or later. There is no ready-made download yet.
+Download the latest version from the [Releases page](https://github.com/reez89/tune-matcher/releases/latest). You do not need to install anything else.
 
-On macOS:
+The app is free and not signed with a paid certificate, so your computer shows a warning the first time you open it. Only download it from the page above.
 
-```sh
-git clone https://github.com/reez89/tune-matcher.git
-cd tune-matcher
-./start.sh
-```
+**Windows**
 
-The script installs the dependencies the first time, then builds and opens the app.
+1. Download the file ending in `-Windows.exe` and open it.
+2. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
+3. The app installs and opens by itself. You will find it in the Start menu.
 
-On Windows, in PowerShell:
+**Mac** (Apple silicon or Intel)
 
-```powershell
-git clone https://github.com/reez89/tune-matcher.git
-cd tune-matcher
-npm install
-npm run preview
-```
+1. Download the file ending in `-Mac.dmg`, open it and drag Tune Matcher into Applications.
+2. Open Tune Matcher from Applications. macOS blocks it: close the message without moving the app to the Trash.
+3. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Tune Matcher, then confirm.
 
-The last command builds and opens the app; next time it is the only one you need.
+You only need to do this the first time you open each version.
+
+## First steps
 
 The first scan of a large library can take a few minutes; later ones only read new or changed files.
 
 Tracks with no BPM or key in their tags appear in the library but are never suggested. Analyse them in Serato first.
-
-### Build an installer
-
-After `npm install`, run the command for the system you are on. The result goes in `dist`.
-
-| System | Command | Result |
-|---|---|---|
-| Windows | `npm run build:win` | `.exe` installer |
-| macOS | `npm run build:mac` | `.dmg` for your Mac's processor (Apple silicon or Intel) |
-
-The Mac version can only be built on a Mac. The installers are not signed with a developer certificate, so Windows or macOS may show a warning when you open them on another computer.
 
 ## How matches are scored
 
@@ -96,13 +82,20 @@ Everything stays on your computer: the app has no online features.
 
 ## Development
 
+You need [Node.js](https://nodejs.org) 22.12 or later.
+
 ```sh
+git clone https://github.com/reez89/tune-matcher.git
+cd tune-matcher
 npm install
+npm run preview    # build and open the app
 npm run dev        # app with hot reload
 npm test           # tests (Vitest)
 npm run typecheck
 npm run build
 ```
+
+On macOS, `./start.sh` installs the dependencies, builds and opens the app in one go.
 
 Set `TM_DEBUG=1` to print renderer warnings and errors in the terminal.
 
@@ -111,6 +104,14 @@ Set `TM_DEBUG=1` to print renderer warnings and errors in the terminal.
 | `src/shared` | Key and tempo matching and translations, with no dependency on Electron |
 | `src/main` | Library, scanning, crate export |
 | `src/renderer` | React interface |
+
+### Installers and releases
+
+`npm run build:win` (on Windows) and `npm run build:mac` (on a Mac) create the installer in `dist`.
+
+To publish a version, update `version` in `package.json` with `npm version <number> --no-git-tag-version`, merge it into `main`, then push a matching tag such as `v0.2.0`. GitHub builds both installers, checks that they open and puts them in a draft release, to be tried and published by hand.
+
+### Contributing
 
 To add a language, copy `src/shared/i18n/en.ts`, translate it and register it in `src/shared/i18n/index.ts`. `npm run typecheck` reports missing entries. Corrections from native speakers are welcome.
 
