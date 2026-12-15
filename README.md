@@ -41,7 +41,7 @@ The app is free and not signed with a paid certificate, so your computer shows a
 2. If "Windows protected your PC" appears, click **More info**, then **Run anyway**.
 3. The app installs and opens by itself. You will find it in the Start menu.
 
-**Mac** (Apple silicon or Intel)
+**Mac** (macOS 13 or later, Apple silicon or Intel)
 
 1. Open `Tune-Matcher-macOS.dmg` and drag Tune Matcher into Applications.
 2. Open Tune Matcher from Applications. macOS blocks it: close the message without moving the app to the Trash.

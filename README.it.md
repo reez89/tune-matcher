@@ -39,7 +39,7 @@ L'app è gratuita e non è firmata con un certificato a pagamento, quindi alla p
 2. Se compare "PC protetto da Windows", clicca **Ulteriori informazioni** e poi **Esegui comunque**.
 3. L'app si installa e si apre da sola. La ritrovi nel menu Start.
 
-**Mac** (Apple silicon o Intel)
+**Mac** (macOS 13 o successivo, Apple silicon o Intel)
 
 1. Apri `Tune-Matcher-macOS.dmg` e trascina Tune Matcher in Applicazioni.
 2. Apri Tune Matcher da Applicazioni. macOS la blocca: chiudi il messaggio senza spostare l'app nel Cestino.
