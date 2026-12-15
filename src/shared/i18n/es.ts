@@ -89,6 +89,7 @@ export const es: Messages = {
   done: 'Listo',
   playlist: 'Playlist',
   playlistName: 'Nombre de la playlist',
+  playlistNameHint: 'Escribe el nombre de la playlist',
   playlistEmpty: 'Arrastra temas aquí o pulsa + en los compatibles',
   transitionOk: 'Estos temas mezclan bien',
   transitionBad: 'Estos temas no son compatibles',

@@ -18,10 +18,8 @@ export function moveId(ids: string[], from: number, to: number): string[] {
   return out
 }
 
-export function defaultName(d = new Date()): string {
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `Mashup ${p(d.getDate())}-${p(d.getMonth() + 1)}`
-}
+/** Le versioni fino alla 0.1.0 proponevano un nome automatico ("Mashup 05-12"): ora il nome va scelto, quindi vale come vuoto. */
+export const restoreName = (saved: string): string => (/^Mashup \d{2}-\d{2}$/.test(saved) ? '' : saved)
 
 export function formatTotal(sec: number): string {
   const s = Math.round(sec)

@@ -89,6 +89,7 @@ export const it: Messages = {
   done: 'Fatto',
   playlist: 'Playlist',
   playlistName: 'Nome playlist',
+  playlistNameHint: 'Inserisci il nome della playlist',
   playlistEmpty: 'Trascina qui i brani o premi + nei suggerimenti',
   transitionOk: 'Transizione compatibile',
   transitionBad: 'Transizione non compatibile',

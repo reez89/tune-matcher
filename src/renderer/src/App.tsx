@@ -244,7 +244,7 @@ export default function App(): JSX.Element {
       </DndContext>
       <PlayerBar track={player.currentId ? byId.get(player.currentId) ?? null : null} />
       {exporting && (
-        <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} missing={plMissing} onClose={() => setExporting(false)} />
+        <ExportDialog initialName={pl.name} ids={plTracks.map((t) => t.id)} missing={plMissing} onNamed={pl.rename} onClose={() => setExporting(false)} />
       )}
     </div>
     </SourceLabelsContext.Provider>

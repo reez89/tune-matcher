@@ -95,6 +95,7 @@ export const en = {
   // Playlist
   playlist: 'Playlist',
   playlistName: 'Playlist name',
+  playlistNameHint: 'Enter a playlist name',
   playlistEmpty: 'Drag tracks here or press + in the matches',
   transitionOk: 'These tracks mix well',
   transitionBad: 'These tracks do not match',
