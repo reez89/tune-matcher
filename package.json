@@ -1,6 +1,6 @@
 {
   "name": "tune-matcher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Trova brani mixabili (Camelot + BPM) ed esporta crate Serato",
   "private": true,
   "main": "./out/main/index.js",
