@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { addId, defaultName, moveId, removeId, type PlaylistState } from '../lib/playlist'
+import { addId, moveId, removeId, restoreName, type PlaylistState } from '../lib/playlist'
 
 const KEY = 'tune-matcher.playlist'
 
 function load(): PlaylistState {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (p && typeof p.name === 'string' && Array.isArray(p.ids)) return { name: p.name, ids: p.ids.filter((x: unknown) => typeof x === 'string') }
+    if (p && typeof p.name === 'string' && Array.isArray(p.ids)) return { name: restoreName(p.name), ids: p.ids.filter((x: unknown) => typeof x === 'string') }
   } catch {
     /* ignora */
   }
-  return { name: defaultName(), ids: [] }
+  return { name: '', ids: [] }
 }
 
 export function usePlaylist() {

@@ -139,6 +139,9 @@ body {
 .pl-name { margin: 10px 12px 4px; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; padding: 4px 8px; transition: border-color 150ms; }
 .pl-name:hover, .pl-name:focus { border-color: var(--border); outline: none; }
 .pl-name:focus { border-color: var(--accent); }
+.pl-name:placeholder-shown, .field .search:placeholder-shown { border-color: #f5a524; background: #2a2417; }
+.pl-name:focus, .field .search:focus { border-color: var(--accent); }
+.pl-name::placeholder, .field .search::placeholder { color: #f5a524; opacity: 1; }
 .pl-list { flex: 1; overflow: auto; padding: 4px 8px; transition: background 150ms; }
 .pl-list.over { background: rgba(61, 219, 217, .06); }
 .pl-row { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; border-radius: 8px; background: var(--panel); }

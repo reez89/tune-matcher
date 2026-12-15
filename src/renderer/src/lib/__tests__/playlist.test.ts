@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Track } from '@shared/types'
-import { addId, defaultName, formatTotal, moveId, removeId, resolvePlaylist, transitionCompatible } from '../playlist'
+import { addId, formatTotal, moveId, removeId, resolvePlaylist, restoreName, transitionCompatible } from '../playlist'
 
 const t = (bpm: number | null, key: Track['key']): Track => ({ id: 'x', path: 'x', title: '', artist: '', bpm, key, durationSec: null, genre: null, year: null, album: null, sourceId: 's' })
 
@@ -15,8 +15,12 @@ describe('playlist', () => {
     expect(moveId(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b'])
     expect(moveId(['a'], 0, 5)).toEqual(['a'])
   })
-  it('name and total', () => {
-    expect(defaultName(new Date(2026, 11, 5))).toBe('Mashup 05-12')
+  it('drops the automatic name of older versions and keeps chosen names', () => {
+    expect(restoreName('Mashup 05-12')).toBe('')
+    expect(restoreName('Mashup 05-12 bis')).toBe('Mashup 05-12 bis')
+    expect(restoreName('Sabato')).toBe('Sabato')
+  })
+  it('total', () => {
     expect(formatTotal(3725)).toBe('1:02:05')
   })
   it('transition compatibility', () => {

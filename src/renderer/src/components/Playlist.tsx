@@ -56,7 +56,7 @@ export function Playlist({ name, onRename, tracks, missing, transition, onRemove
   const { setNodeRef, isOver } = useDroppable({ id: 'playlist-drop' })
   return (
     <>
-      <input className="pl-name" value={name} onChange={(e) => onRename(e.target.value)} aria-label={t.playlistName} />
+      <input className="pl-name" value={name} onChange={(e) => onRename(e.target.value)} placeholder={t.playlistNameHint} aria-label={t.playlistName} aria-required="true" />
       <div ref={setNodeRef} className={`pl-list${isOver ? ' over' : ''}`}>
         {tracks.length === 0 ? (
           <div className="lib-empty">{t.playlistEmpty}</div>

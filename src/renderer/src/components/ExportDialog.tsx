@@ -5,7 +5,7 @@ import { exportErrorText } from '../lib/messages'
 
 type Phase = 'form' | 'busy' | 'conflict' | 'done'
 
-export function ExportDialog({ initialName, ids, missing, onClose }: { initialName: string; ids: string[]; missing: number; onClose: () => void }): JSX.Element {
+export function ExportDialog({ initialName, ids, missing, onNamed, onClose }: { initialName: string; ids: string[]; missing: number; onNamed: (name: string) => void; onClose: () => void }): JSX.Element {
   const t = useT()
   const [name, setName] = useState(initialName)
   const [phase, setPhase] = useState<Phase>('form')
@@ -22,6 +22,8 @@ export function ExportDialog({ initialName, ids, missing, onClose }: { initialNa
     setPhase('busy')
     try {
       const r = await window.api.exportPlaylist(name.trim(), ids, overwrite)
+      // Playlist ancora senza nome: prende quello scelto qui.
+      if (r.status === 'ok' && !initialName.trim()) onNamed(name.trim())
       setResult(r)
       setPhase(r.status === 'conflict' ? 'conflict' : 'done')
     } catch (e) {
@@ -60,6 +62,8 @@ export function ExportDialog({ initialName, ids, missing, onClose }: { initialNa
                 className="search"
                 style={{ maxWidth: 'none', margin: 0 }}
                 value={name}
+                placeholder={t.playlistNameHint}
+                aria-required="true"
                 disabled={phase === 'busy'}
                 onChange={(e) => { setName(e.target.value); if (phase === 'conflict') setPhase('form') }}
                 onKeyDown={(e) => e.key === 'Enter' && phase === 'form' && name.trim() && void run(false)}

@@ -89,6 +89,7 @@ export const de: Messages = {
   done: 'Fertig',
   playlist: 'Playlist',
   playlistName: 'Name der Playlist',
+  playlistNameHint: 'Namen der Playlist eingeben',
   playlistEmpty: 'Zieh Tracks hierher oder drücke + bei den passenden Tracks',
   transitionOk: 'Diese Tracks passen zusammen',
   transitionBad: 'Diese Tracks passen nicht zusammen',
