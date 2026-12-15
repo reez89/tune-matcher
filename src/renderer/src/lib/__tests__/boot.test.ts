@@ -61,6 +61,25 @@ describe('bootLibrary', () => {
     await bootLibrary(d)
     expect(run).not.toHaveBeenCalled()
   })
+  it('publishes an empty snapshot for disabled sources', async () => {
+    const empty: LibraryResult = { tracks: [], skipped: [], sources: [{ id: 's1', available: true, trackCount: 0, skippedCount: 0 }] }
+    const run = vi.fn(never)
+    const d = deps({ getSources: async () => [{ ...src, enabled: false }], getCachedLibrary: async () => empty, run })
+    await bootLibrary(d)
+    expect(d.onSnapshot).toHaveBeenCalledWith(empty)
+    expect(run).not.toHaveBeenCalled()
+  })
+  it('publishes an empty library for disabled sources even if the cache lookup fails', async () => {
+    const run = vi.fn(never)
+    const d = deps({
+      getSources: async () => [{ ...src, enabled: false }],
+      getCachedLibrary: async () => { throw new Error('x') },
+      run
+    })
+    await bootLibrary(d)
+    expect(d.onSnapshot).toHaveBeenCalledWith({ tracks: [], skipped: [], sources: [] })
+    expect(run).not.toHaveBeenCalled()
+  })
   it('getSources error → onError + onBooted', async () => {
     const d = deps({ getSources: async () => { throw new Error('boom') } })
     await bootLibrary(d)
