@@ -140,6 +140,7 @@ body {
 .pl-name:hover, .pl-name:focus { border-color: var(--border); outline: none; }
 .pl-name:focus { border-color: var(--accent); }
 .pl-name:placeholder-shown, .field .search:placeholder-shown { border-color: #f5a524; background: #2a2417; }
+.pl-name:focus, .field .search:focus { border-color: var(--accent); }
 .pl-name::placeholder, .field .search::placeholder { color: #f5a524; opacity: 1; }
 .pl-list { flex: 1; overflow: auto; padding: 4px 8px; transition: background 150ms; }
 .pl-list.over { background: rgba(61, 219, 217, .06); }
