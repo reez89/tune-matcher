@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'fs'
+import { chmodSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'fs'
 import { randomBytes } from 'crypto'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -113,7 +113,7 @@ describe('scanFolder', () => {
       expect(res.tracks).toHaveLength(1)
       expect(res.skipped.some((s) => s.path === locked)).toBe(true)
     } finally {
-      rmSync(locked, { recursive: true, force: true })
+      chmodSync(locked, 0o700) // senza permessi macOS non la lascia cancellare
     }
   })
 })
